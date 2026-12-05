@@ -1,0 +1,36 @@
+:root {
+  --pump: #5b3fd9;
+  --pump-light: #836ef9;
+  --ink: #1a1530;
+  --lcd: #b9c5a2;
+  --segment: #1e2912;
+  --paper: #f7f8fb;
+  --ground: #e9e7f2;
+  color: var(--ink);
+  background: var(--ground);
+  font-family: "Archivo", system-ui, sans-serif;
+  font-variation-settings: "wdth" 100;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 32px 24px 96px;
+}
+
+.headline {
+  font-weight: 850;
+  font-variation-settings: "wdth" 125;
+  font-size: clamp(2.6rem, 7vw, 5.5rem);
+  letter-spacing: -0.02em;
+  line-height: 0.95;
+  margin: 0;
+}
