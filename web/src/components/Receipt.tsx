@@ -13,7 +13,7 @@ function note(r: Sent): string {
   switch (r.outcome) {
     case "Refunded": {
       const paid = r.fee + r.premium;
-      return `Gaz yetmedi, mint gerçekleşmedi. Ödediğinin ${pct((r.refund * 10_000n) / paid)}'i aynı işlemde geri geldi.`;
+      return `Gaz yetmedi, mint gerçekleşmedi. Ödediğinin ${pct((r.refund * 10_000n) / paid)} kadarı aynı işlemde geri geldi.`;
     }
     case "Reverted":
       return "Hedef kontrat işlemi reddetti. Bu gaz yetmezliği değil, iade yok.";

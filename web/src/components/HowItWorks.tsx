@@ -19,15 +19,16 @@ export function HowItWorks({ onStory }: { onStory: () => void }) {
         <li>
           <h3>Limiti ihtiyaca göre koyar</h3>
           <p>
-            Gaz limiti bu ihtiyaca yakın tutulur. Üstüne yaklaşık 20 bin gazlık kasko ek yükü eklenir ve işlemle
-            birlikte gaz başına 2 gwei prim kasaya gider.
+            Gaz limiti bu ihtiyaca yakın tutulur, üstüne yaklaşık 20 bin gazlık kasko ek yükü eklenir. İşlemle
+            birlikte küçük bir prim kasaya gider. Prim işlem türüne göre fiyatlanır; demodaki mint için gaz başına 2
+            gwei.
           </p>
         </li>
         <li>
           <h3>Yetmezse ücreti geri öder</h3>
           <p>
             Gaz yeterse işlem normal gerçekleşir. Yetmezse işlem geri alınır ve ödenen gaz ücreti aynı işlemde
-            kasadan sana döner.
+            kasadan sana döner. Kasko yalnızca gaz ihtiyacı önceden kestirilebilen işlem türlerini kapsar.
           </p>
         </li>
       </ol>

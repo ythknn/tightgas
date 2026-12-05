@@ -4,6 +4,7 @@ import { monadTestnet } from "viem/chains";
 import { testnet } from "./chain";
 import type { Wallet } from "./wallet";
 import { deployment, tightGuardAbi } from "../generated/contracts";
+import { MINT } from "./guard";
 
 const guard = { address: deployment.guard, abi: tightGuardAbi } as const;
 
@@ -14,6 +15,7 @@ const VIRTUAL_SHARES = 1_000n;
 export type VaultState = {
   assets: bigint;
   supply: bigint;
+  /** Premium per unit of inner gas for the demo mint; each covered call type has its own. */
   premiumPerGas: bigint;
   shares: bigint;
   /** What the wallet's shares redeem for right now. */
@@ -23,10 +25,10 @@ export type VaultState = {
 };
 
 export async function vaultState(user: Address): Promise<VaultState> {
-  const [assets, supply, premiumPerGas, shares] = await Promise.all([
+  const [assets, supply, [, premiumPerGas], shares] = await Promise.all([
     testnet.readContract({ ...guard, functionName: "totalAssets" }),
     testnet.readContract({ ...guard, functionName: "totalSupply" }),
-    testnet.readContract({ ...guard, functionName: "premiumPerGas" }),
+    testnet.readContract({ ...guard, functionName: "coverage", args: [deployment.heavy, MINT] }),
     testnet.readContract({ ...guard, functionName: "balanceOf", args: [user] }),
   ]);
   const toAssets = (s: bigint) => (s * (assets + 1n)) / (supply + VIRTUAL_SHARES);
@@ -69,7 +71,7 @@ const SPAN = 100n;
 /** About four minutes of history on load; after that the ledger follows new blocks. */
 const BACKFILL = 600n;
 
-async function fetchEntries(from: bigint, to: bigint, premiumPerGas: bigint): Promise<Entry[]> {
+async function fetchEntries(from: bigint, to: bigint): Promise<Entry[]> {
   const ranges: [bigint, bigint][] = [];
   for (let a = from; a <= to; a += SPAN) ranges.push([a, a + SPAN - 1n < to ? a + SPAN - 1n : to]);
   const chunks = await Promise.all(
@@ -80,13 +82,13 @@ async function fetchEntries(from: bigint, to: bigint, premiumPerGas: bigint): Pr
     const base = { key: `${log.transactionHash}-${log.logIndex}`, block: log.blockNumber, hash: log.transactionHash };
     switch (log.eventName) {
       case "Passed":
-        entries.push({ ...base, who: log.args.user!, kind: "premium", delta: log.args.innerGas! * premiumPerGas });
+        entries.push({ ...base, who: log.args.user!, kind: "premium", delta: log.args.premium! });
         break;
       case "Reverted":
-        entries.push({ ...base, who: log.args.user!, kind: "reverted", delta: log.args.innerGas! * premiumPerGas });
+        entries.push({ ...base, who: log.args.user!, kind: "reverted", delta: log.args.premium! });
         break;
       case "Refunded": {
-        const premium = log.args.innerGas! * premiumPerGas;
+        const premium = log.args.premium!;
         entries.push({ ...base, who: log.args.user!, kind: "refund", delta: premium - log.args.refund!, premium });
         break;
       }
@@ -102,12 +104,11 @@ async function fetchEntries(from: bigint, to: bigint, premiumPerGas: bigint): Pr
 }
 
 /** Recent vault events, newest first, kept up to date by polling new blocks. */
-export function useLedger(premiumPerGas: bigint | undefined) {
+export function useLedger() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [error, setError] = useState<string>();
 
   useEffect(() => {
-    if (premiumPerGas === undefined) return;
     let live = true;
     let last = 0n;
     let timer: ReturnType<typeof setTimeout>;
@@ -126,7 +127,7 @@ export function useLedger(premiumPerGas: bigint | undefined) {
         const head = await testnet.getBlockNumber();
         const from = last === 0n ? head - BACKFILL : last + 1n;
         if (head >= from) {
-          const found = await fetchEntries(from, head, premiumPerGas);
+          const found = await fetchEntries(from, head);
           if (!live) return;
           add(found);
           last = head;
@@ -142,7 +143,7 @@ export function useLedger(premiumPerGas: bigint | undefined) {
       live = false;
       clearTimeout(timer);
     };
-  }, [premiumPerGas]);
+  }, []);
 
   return { entries, error };
 }

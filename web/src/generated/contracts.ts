@@ -12,11 +12,6 @@ export const tightGuardAbi = [
         "name": "fixedGas_",
         "type": "uint256",
         "internalType": "uint256"
-      },
-      {
-        "name": "premiumPerGas_",
-        "type": "uint256",
-        "internalType": "uint256"
       }
     ],
     "stateMutability": "nonpayable"
@@ -145,7 +140,7 @@ export const tightGuardAbi = [
   },
   {
     "type": "function",
-    "name": "covered",
+    "name": "coverage",
     "inputs": [
       {
         "name": "target",
@@ -160,9 +155,14 @@ export const tightGuardAbi = [
     ],
     "outputs": [
       {
-        "name": "",
+        "name": "on",
         "type": "bool",
         "internalType": "bool"
+      },
+      {
+        "name": "premiumPerGas",
+        "type": "uint128",
+        "internalType": "uint128"
       }
     ],
     "stateMutability": "view"
@@ -303,24 +303,21 @@ export const tightGuardAbi = [
     "name": "premiumFor",
     "inputs": [
       {
+        "name": "target",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "selector",
+        "type": "bytes4",
+        "internalType": "bytes4"
+      },
+      {
         "name": "innerGas",
         "type": "uint256",
         "internalType": "uint256"
       }
     ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "premiumPerGas",
-    "inputs": [],
     "outputs": [
       {
         "name": "",
@@ -351,7 +348,7 @@ export const tightGuardAbi = [
   },
   {
     "type": "function",
-    "name": "setCovered",
+    "name": "setCoverage",
     "inputs": [
       {
         "name": "target",
@@ -367,6 +364,11 @@ export const tightGuardAbi = [
         "name": "on",
         "type": "bool",
         "internalType": "bool"
+      },
+      {
+        "name": "premiumPerGas",
+        "type": "uint128",
+        "internalType": "uint128"
       }
     ],
     "outputs": [],
@@ -510,6 +512,12 @@ export const tightGuardAbi = [
         "type": "bool",
         "indexed": false,
         "internalType": "bool"
+      },
+      {
+        "name": "premiumPerGas",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
       }
     ],
     "anonymous": false
@@ -560,6 +568,12 @@ export const tightGuardAbi = [
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
+      },
+      {
+        "name": "premium",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
       }
     ],
     "anonymous": false
@@ -582,6 +596,12 @@ export const tightGuardAbi = [
       },
       {
         "name": "innerGas",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "premium",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -613,6 +633,12 @@ export const tightGuardAbi = [
       },
       {
         "name": "innerGas",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "premium",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -858,6 +884,6 @@ export const gasHeavyAbi = [
 ] as const;
 
 export const deployment = {
-  guard: "0x9d9156EC7D3335Dd2838cD623c9C662c2A11eF7B",
+  guard: "0x79E06DD55E37933063a7F18669410BaC82802c59",
   heavy: "0x8068A38323C31644636f71792dCEafafb48f7299",
 } as const;

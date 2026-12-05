@@ -17,16 +17,22 @@ export const TIP = 2_000_000_000n;
 /** A typical wallet sets the limit to 1.25 × the estimate (median measured on Monad mainnet). */
 export const WALLET_PADDING_BPS = 12_500n;
 
-const MINT = toFunctionSelector("mint(address,uint256)");
+export const MINT = toFunctionSelector("mint(address,uint256)");
 /** Quotes run with a balance override, so they work before the wallet is funded or connected. */
 const RICH = [{ balance: 10n ** 21n }];
 const QUOTE_FROM: Address = "0x5eeD00000000000000000000000000000000A003";
 
 let config: Promise<{ premiumPerGas: bigint; slot: Hex }> | undefined;
 
+/** The demo mint's coverage: its premium per unit of inner gas, and the storage slot that holds it. */
 export function guardConfig() {
   config ??= Promise.all([
-    testnet.readContract({ address: deployment.guard, abi: tightGuardAbi, functionName: "premiumPerGas" }),
+    testnet
+      .readContract({ address: deployment.guard, abi: tightGuardAbi, functionName: "coverage", args: [deployment.heavy, MINT] })
+      .then(([on, premiumPerGas]) => {
+        if (!on) throw new Error("Demo mint kasko kapsamında değil.");
+        return premiumPerGas;
+      }),
     testnet.readContract({
       address: deployment.guard,
       abi: tightGuardAbi,

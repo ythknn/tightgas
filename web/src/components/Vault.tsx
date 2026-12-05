@@ -21,7 +21,7 @@ export function Vault({ wallet, refreshKey, onChanged }: Props) {
   const [busy, setBusy] = useState<"deposit" | "redeem" | null>(null);
   const [error, setError] = useState<string>();
   const [tick, setTick] = useState(0);
-  const { entries, error: ledgerError } = useLedger(state?.premiumPerGas);
+  const { entries, error: ledgerError } = useLedger();
 
   useEffect(() => {
     let live = true;
@@ -83,7 +83,7 @@ export function Vault({ wallet, refreshKey, onChanged }: Props) {
             <dd>{state ? `${mon(state.sharePrice, 6)} MON` : "…"}</dd>
           </div>
           <div>
-            <dt>Prim, gaz başına</dt>
+            <dt>Mint primi, gaz başına</dt>
             <dd>{state ? `${Number(state.premiumPerGas) / 1e9} gwei` : "…"}</dd>
           </div>
           <div>
