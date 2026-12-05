@@ -60,3 +60,40 @@ TightGuard `0x9d9156EC7D3335Dd2838cD623c9C662c2A11eF7B` (see `deployments/10143.
 - On out of gas the vault refunded 94% of what the user paid, in the same transaction.
 - The first spike deploy (no vault) gave 14.0% and 95% on the same workload; the premium accounts for
   the difference.
+
+## Mainnet check: would it have saved money?
+
+Measured 2026-12-05 with `script/mainnet_savings.py`, read-only: 210 successful contract calls from 30
+blocks spread over ~5.5 hours of Monad mainnet (blocks 128,062,503 to 128,110,817), 117 distinct senders.
+"Need" is `eth_estimateGas` on the parent block's state.
+
+| | |
+|---|---:|
+| limit / need, median (p25, p75, p90) | 1.30 (1.08, 1.92, 2.80) |
+| gas paid for but not used | 45.3% (10.75 of 23.23 MON) |
+| through the guard, +5% on the inner gas, 2 gwei premium | 40.1% cheaper in total |
+| a plain 1.05× limit, no insurance | 43.6% cheaper in total |
+| guard cheaper per call | 117 of 210; below 100k gas only 14 of 50 (−9% in total there) |
+| calls that ran out of gas with the senders' own limits | 0 |
+
+The weak point is staleness. A wallet estimates a few seconds before the call lands. Estimated again
+10 blocks (~4 s) earlier, 82 of 174 calls needed more gas at inclusion; 65 (37%) needed more than
++5%, and the misses are large (median 3.1× the earlier inner estimate), so a bigger margin barely
+helps: 32% still miss at 2×. Most sampled calls look like bots whose work depends on state at
+inclusion.
+
+What that does to the vault, counting the failed try's refund and a resend at a fresh estimate:
+
+| margin | calls that miss | refunds / premiums at 2 gwei | break-even premium | users save at break-even |
+|---:|---:|---:|---:|---:|
+| 1.05 | 37.4% | 9.5× | 19.1 gwei/gas | 30.0% |
+| 1.30 | 32.8% | 5.8× | 11.6 gwei/gas | 21.2% |
+
+So the waste is real and tight limits recover most of it, but at 2 gwei per gas the vault pays out
+5 to 10 times what it earns on this mix of calls, and about a third of them would fail and need a
+resend. Coverage has to stay on calls whose gas is predictable (the `covered` whitelist), with the
+premium set per call from its observed miss rate.
+
+Limits of this check: one 5.5-hour sample, dominated by bots; the parent-block estimate approximates
+the real need; the 10-block lag is an assumption; resends are assumed to land; the overhead was
+measured on testnet.
