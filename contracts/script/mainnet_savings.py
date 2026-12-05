@@ -106,7 +106,8 @@ def main():
             paid = int(r["gasUsed"], 16) * price
             ok = r["status"] == "0x1"
             need = estimate(tx, n - 1)
-            row = {"hash": tx["hash"], "from": tx["from"].lower(), "limit": limit, "used": int(r["gasUsed"], 16),
+            row = {"hash": tx["hash"], "from": tx["from"].lower(), "to": tx["to"].lower(), "selector": tx["input"][:10],
+                   "block": n, "limit": limit, "used": int(r["gasUsed"], 16),
                    "price": price, "base": base, "paid": paid, "ok": ok, "need": need}
             if not ok:
                 if need is not None and need > limit:
@@ -127,6 +128,8 @@ def main():
             row["guard"] = (need + OVERHEAD) * price + inner * PREMIUM_PER_GAS
             row["guard5"] = (need + (inner5 - inner) + OVERHEAD) * price + inner5 * PREMIUM_PER_GAS
             row["tight5"] = need * 105 // 100 * price
+            row["inner5"] = inner5
+            row["intrinsic"] = intrinsic
             row["refund_if_oog"] = (inner5 + FIXED_GAS) * min(price, base + MAX_TIP)
             rows.append(row)
         print(f"block {n}: {len(picked)} calls, {len(rows)} kept so far", file=sys.stderr)

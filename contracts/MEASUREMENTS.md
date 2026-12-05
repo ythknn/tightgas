@@ -97,3 +97,35 @@ premium set per call from its observed miss rate.
 Limits of this check: one 5.5-hour sample, dominated by bots; the parent-block estimate approximates
 the real need; the 10-block lag is an assumption; resends are assumed to land; the overhead was
 measured on testnet.
+
+## Per-call coverage and premiums
+
+The guard now keeps a coverage entry per (target, selector): on or off, and its own premium per unit
+of inner gas. `script/price_coverage.py` sets both from a mainnet sample (`script/mainnet_savings.py`
+with `OUT=`; this run is in `data/mainnet_sample_2026-12-05.json`: 60 blocks over ~6.7 hours,
+513 successful calls, 184 senders, 47 distinct pairs).
+
+Rules: a pair is covered when at least 3 of its calls could be estimated 10 blocks early and at most
+10% of those would have run out of gas with +5% on the inner gas. Its premium is the break-even at
+its miss rate (1% assumed when none was seen) times 1.25, rounded up to 0.5 gwei. Misses count the
+refund and a resend.
+
+| | calls | misses | senders save | vault: premiums in, refunds out |
+|---|---:|---:|---:|---:|
+| every call, flat 2 gwei | 513 | 143 | 33.9% | +0.352, −6.577 = **−6.225 MON** |
+| 9 covered pairs, flat 2 gwei | 114 | 3 | 42.9% | +0.069, −0.241 = −0.173 MON |
+| 9 covered pairs, own premium (1.5 to 16 gwei) | 114 | 3 | 40.5% | +0.274, −0.241 = **+0.033 MON** |
+| out of sample: 5 pairs chosen on the older 30k blocks, run on the next 29k | 40 | 1 | 47.0% | +0.142, −0.084 = **+0.058 MON** |
+
+The busiest pair (214 of 513 calls, one bot contract) misses 60% of the time and is left out; so are
+pairs whose early estimate always failed. What stays covered is 22% of calls, and on those the vault
+breaks even while senders still pay 40 to 47% less than with their own limits.
+
+The demo target, `GasHeavy.mint`, uses gas that depends only on `n`, so the 1% floor applies. At the
+testnet base fee of 100 gwei its break-even with the margin is 1.74 gwei for `mint(3)` and 1.35 for
+`mint(30)`; one rate per pair has to cover the smallest call, so it is priced at 2 gwei
+(`price_coverage.py --testnet`). Deployed in guard `0x79E06DD55E37933063a7F18669410BaC82802c59`.
+
+Limits: the out-of-sample check rests on 40 calls and one miss; a pair's gas profile can change when
+its contract or its users change, so prices need re-running, which `setCoverage` allows without a
+redeploy.
