@@ -64,7 +64,7 @@ TightGuard `0x9d9156EC7D3335Dd2838cD623c9C662c2A11eF7B` (see `deployments/10143.
 ## Mainnet check: would it have saved money?
 
 Measured 2026-12-05 with `script/mainnet_savings.py`, read-only: 210 successful contract calls from 30
-blocks spread over ~5.5 hours of Monad mainnet (blocks 128,062,503 to 128,110,817), 117 distinct senders.
+blocks spread over ~4 hours of Monad mainnet (blocks 128,062,503 to 128,110,817), 117 distinct senders.
 "Need" is `eth_estimateGas` on the parent block's state.
 
 | | |
@@ -94,7 +94,7 @@ So the waste is real and tight limits recover most of it, but at 2 gwei per gas 
 resend. Coverage has to stay on calls whose gas is predictable (the `covered` whitelist), with the
 premium set per call from its observed miss rate.
 
-Limits of this check: one 5.5-hour sample, dominated by bots; the parent-block estimate approximates
+Limits of this check: one 4-hour sample, dominated by bots; the parent-block estimate approximates
 the real need; the 10-block lag is an assumption; resends are assumed to land; the overhead was
 measured on testnet.
 
@@ -102,7 +102,7 @@ measured on testnet.
 
 The guard now keeps a coverage entry per (target, selector): on or off, and its own premium per unit
 of inner gas. `script/price_coverage.py` sets both from a mainnet sample (`script/mainnet_savings.py`
-with `OUT=`; this run is in `data/mainnet_sample_2026-12-05.json`: 60 blocks over ~6.7 hours,
+with `OUT=`; this run is in `data/mainnet_sample_2026-12-05.json`: 60 blocks over ~5 hours,
 513 successful calls, 184 senders, 47 distinct pairs).
 
 Rules: a pair is covered when at least 3 of its calls could be estimated 10 blocks early and at most

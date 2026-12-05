@@ -1,25 +1,26 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { Sample } from "../lib/waste";
 
-/** Measured on 2026-12-05 by contracts/script/mainnet_savings.py: 210 calls over ~5.5 hours of mainnet. */
+/** Measured on 2026-12-05 by contracts/script/mainnet_savings.py: 513 calls over ~5 hours of mainnet
+ *  (contracts/data/mainnet_sample_2026-12-05.json). */
 const MEASURED = {
-  unused: 45.3,
-  median: 1.3,
-  p90: 2.8,
-  max: 10.2,
-  wasted: 10_752_473_331_217_948_614n,
-  count: 210,
+  unused: 43.2,
+  median: 1.5,
+  p90: 2.9,
+  max: 7.4,
+  wasted: 17_483_333_158_354_667_405n,
+  count: 513,
 };
 
 type Card = { hash: string; limit: bigint; need: bigint; wasted: bigint };
 
 /** The five calls in that run that paid the most for gas they never used. */
 const CARDS: Card[] = [
-  { hash: "0xfa54b6184d7f9a5ffe476ec47fa027507110eb369e6d9fca46da45151b467376", limit: 500_000n, need: 231_787n, wasted: 2_095_813_266_174_138_621n },
-  { hash: "0x9cc2a8af1e8f8e191fa86d6ba63be7f5144bf42791eee355eeb9c9605d281c86", limit: 14_979_104n, need: 3_177_122n, wasted: 1_203_802_164_000_000_000n },
-  { hash: "0xb6a442120b78ea1bdc824eff096ba364b618958b6191c58168d4b5430fa6eeb1", limit: 558_289n, need: 224_068n, wasted: 299_326_155_449_927_397n },
-  { hash: "0xe774d9b7f72c693728c866a00032ed47b1bf652b45f74922d4da41d3afefc257", limit: 3_282_500n, need: 1_017_581n, wasted: 285_379_794_000_000_000n },
-  { hash: "0x1279b1473b47fb283ceb1d87869b6e661f43d0daba764ec9cef910bb960e00c8", limit: 4_202_312n, need: 1_473_375n, wasted: 278_351_574_000_000_000n },
+  { hash: "0xe0cfaa73c81d5edfadabcef2ffe852076e3167b152db0323416179599869bfd7", limit: 500_000n, need: 296_239n, wasted: 547_099_287_261_848_171n },
+  { hash: "0x35a3ae518c898b32b684183d0e5d42c20c923d0293dd1deec67d8a3cc90c29c7", limit: 3_939_000n, need: 1_210_421n, wasted: 491_144_220_000_000_000n },
+  { hash: "0xed42630c087cbe45d193a0fbf34d2e5eb762869152bf583073b958a2d0d46df7", limit: 4_902_236n, need: 1_940_161n, wasted: 302_131_650_000_000_000n },
+  { hash: "0xddb749d021113584e6ac6ddcb81dfba42e45ce37ba49646bc7dde86ba3033fdf", limit: 3_282_500n, need: 1_020_483n, wasted: 248_821_870_000_000_000n },
+  { hash: "0xcac60701c12d2583775545fe5e0da4dcfbb39a3f4df497904ea22b7664fe4b72", limit: 3_282_500n, need: 1_020_531n, wasted: 248_816_590_000_000_000n },
 ];
 
 const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -313,7 +314,7 @@ export function Story({ sample, onClose, onTry }: Props) {
       ms: 6500,
       body: (
         <>
-          <p className="s-kicker">{MEASURED.count} işlem, 5,5 saat</p>
+          <p className="s-kicker">{MEASURED.count} işlem, 5 saat</p>
           <p className="s-mega">
             <CountUp to={MEASURED.unused} format={(x) => `%${tr(x, 1)}`} />
           </p>
@@ -329,7 +330,7 @@ export function Story({ sample, onClose, onTry }: Props) {
         <>
           <p className="s-kicker">Ne kadar şişiriyorlar?</p>
           <p className="s-mega">
-            <CountUp to={MEASURED.median} format={(x) => `${tr(x, 2)}×`} />
+            <CountUp to={MEASURED.median} format={(x) => `${tr(x, 1)}×`} />
           </p>
           <p className="s-text">
             Cüzdanlar limiti ortanca olarak ihtiyacın <b>{tr(MEASURED.median, 1)} katı</b> koyuyor. Her on işlemden

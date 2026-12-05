@@ -29,7 +29,7 @@ import urllib.request
 RPC = os.environ.get("RPC", "https://rpc.monad.xyz")
 BLOCKS = int(os.environ.get("BLOCKS", "30"))
 PER_BLOCK = int(os.environ.get("PER_BLOCK", "8"))
-SPAN = int(os.environ.get("SPAN", "50000"))  # blocks back from head the sample is spread over (~5.5 h)
+SPAN = int(os.environ.get("SPAN", "50000"))  # blocks back from head the sample is spread over (~4 h)
 LAG = int(os.environ.get("LAG", "10"))  # blocks between a wallet's estimate and inclusion (~4 s)
 
 OVERHEAD = 20_394  # guard overhead with access list, measured on testnet (MEASUREMENTS.md)
