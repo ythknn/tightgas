@@ -6,6 +6,7 @@ import { send, type Kind, type Sent } from "./lib/guard";
 import { demoWallet, injectedWallet, requestFaucet, type Wallet } from "./lib/wallet";
 import { Pump } from "./components/Pump";
 import { Receipt } from "./components/Receipt";
+import { Vault } from "./components/Vault";
 
 function message(e: unknown): string {
   if (e instanceof BaseError) return e.shortMessage;
@@ -130,6 +131,8 @@ export function App() {
             receipts.map((r) => <Receipt key={r.hash} r={r} />)
           )}
         </section>
+
+        <Vault wallet={wallet} refreshKey={refreshKey} onChanged={loadBalance} />
       </main>
     </>
   );

@@ -425,3 +425,157 @@ button:disabled {
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------- vault */
+
+.vault {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 40px;
+  margin-top: 72px;
+  padding-top: 40px;
+  border-top: 2px solid var(--ink);
+}
+
+.vault h2 {
+  margin: 0;
+  font-weight: 880;
+  font-variation-settings: "wdth" 125;
+  font-size: clamp(2rem, 4.4vw, 3.2rem);
+  letter-spacing: -0.02em;
+}
+
+.vault-intro {
+  max-width: 56ch;
+  margin: 12px 0 0;
+  font-size: 1.05rem;
+  line-height: 1.55;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  margin: 28px 0 0;
+}
+
+.figures div {
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(26, 21, 48, 0.2);
+}
+
+.figures dt {
+  font-variation-settings: "wdth" 80;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.figures dd {
+  margin: 2px 0 0;
+  font-weight: 750;
+  font-variation-settings: "wdth" 110;
+  font-size: 1.35rem;
+}
+
+.deposit {
+  margin-top: 28px;
+}
+
+.deposit label {
+  display: block;
+  font-weight: 650;
+  margin-bottom: 6px;
+}
+
+.deposit-row {
+  display: flex;
+  gap: 10px;
+}
+
+.deposit input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--paper);
+  font: inherit;
+  font-size: 1.1rem;
+}
+
+.solid {
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--pump);
+  color: var(--paper);
+  font-weight: 750;
+  font-variation-settings: "wdth" 110;
+}
+
+.solid:hover:not(:disabled) {
+  background: var(--ink);
+}
+
+.quiet.dark {
+  margin-top: 14px;
+}
+
+.ledger {
+  align-self: start;
+  padding: 20px 20px 28px;
+  background: var(--paper);
+  font-family: "Martian Mono", ui-monospace, monospace;
+  font-variation-settings: "wdth" 87.5;
+  font-size: 0.78rem;
+}
+
+.ledger h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.ledger-sub,
+.ledger-empty {
+  margin: 4px 0 0;
+  opacity: 0.7;
+  line-height: 1.5;
+}
+
+.ledger ol {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px dashed currentColor;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.ledger li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.ledger a {
+  color: inherit;
+}
+
+.ledger .who {
+  opacity: 0.6;
+}
+
+.ledger .in {
+  color: #2f6b1f;
+}
+
+.ledger .out {
+  color: var(--danger);
+}
+
+@media (max-width: 760px) {
+  .vault {
+    grid-template-columns: 1fr;
+  }
+}
