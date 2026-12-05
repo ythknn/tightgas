@@ -254,7 +254,7 @@ contracts/                 Foundry project
 web/                       the dApp: Vite, React, viem (interface in Turkish)
   src/lib/guard.ts         quote, tight limit, premium, send
   src/components/          Limits, Tour, Verdict, Receipt, GasAudit, Vault, Story …
-vercel.json, render.yaml   static hosting for web/
+web/vercel.json, render.yaml   static hosting for web/
 ```
 
 ### Kontrat nasıl çağrılır / Calling the contract
@@ -308,6 +308,6 @@ Then update `deployments/10143.json` and run `pnpm abi` in `web/`.
 
 The site is fully static (`web/dist`); it needs no server and no secrets.
 
-- **Vercel:** Import this repository. `vercel.json` sets the install and build commands and the output folder,
-  so no settings are needed.
+- **Vercel:** Import this repository with Root Directory `web` (Vercel picks it on its own). `web/vercel.json`
+  sets the install and build commands and the output folder.
 - **Render:** New → Blueprint, pick this repository. `render.yaml` creates a static site with the same build.
