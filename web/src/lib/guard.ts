@@ -24,7 +24,7 @@ const QUOTE_FROM: Address = "0x5eeD00000000000000000000000000000000A003";
 
 let config: Promise<{ premiumPerGas: bigint; slot: Hex }> | undefined;
 
-function guardConfig() {
+export function guardConfig() {
   config ??= Promise.all([
     testnet.readContract({ address: deployment.guard, abi: tightGuardAbi, functionName: "premiumPerGas" }),
     testnet.readContract({
@@ -38,7 +38,7 @@ function guardConfig() {
 }
 
 /** Intrinsic calldata cost: 16 gas per non-zero byte, 4 per zero byte. */
-function calldataGas(data: Hex): bigint {
+export function calldataGas(data: Hex): bigint {
   let gas = 0n;
   for (const b of hexToBytes(data)) gas += b === 0 ? 4n : 16n;
   return gas;

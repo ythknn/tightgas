@@ -428,7 +428,8 @@ button:disabled {
 
 /* ---------------------------------------------------------------- vault */
 
-.vault {
+.vault,
+.audit {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
   gap: 40px;
@@ -437,7 +438,8 @@ button:disabled {
   border-top: 2px solid var(--ink);
 }
 
-.vault h2 {
+.vault h2,
+.audit h2 {
   margin: 0;
   font-weight: 880;
   font-variation-settings: "wdth" 125;
@@ -445,7 +447,8 @@ button:disabled {
   letter-spacing: -0.02em;
 }
 
-.vault-intro {
+.vault-intro,
+.audit-intro {
   max-width: 56ch;
   margin: 12px 0 0;
   font-size: 1.05rem;
@@ -575,7 +578,53 @@ button:disabled {
 }
 
 @media (max-width: 760px) {
-  .vault {
+  .vault,
+  .audit {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ---------------------------------------------------------------- mainnet gas receipt */
+
+.audit-scope {
+  margin: 14px 0 0;
+  max-width: 56ch;
+  line-height: 1.5;
+  opacity: 0.8;
+}
+
+.audit-list {
+  margin-top: 32px;
+}
+
+.audit-list button {
+  justify-self: start;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.audit-list button[aria-pressed="true"] {
+  color: var(--pump);
+  font-weight: 700;
+}
+
+.audit-slot {
+  align-self: start;
+  position: sticky;
+  top: 24px;
+}
+
+.audit-receipt {
+  width: 100%;
+  max-width: 360px;
+}
+
+@media (max-width: 760px) {
+  .audit-slot {
+    position: static;
   }
 }
