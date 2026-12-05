@@ -150,6 +150,35 @@ h2[id] {
   padding: 40px 24px 96px;
 }
 
+/* The page's one call to action: starts the guided tour. */
+.cta {
+  margin-top: 28px;
+  padding: 16px 28px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--violet);
+  color: var(--paper);
+  font-weight: 800;
+  font-variation-settings: "wdth" 112;
+  font-size: 1.15rem;
+}
+
+.cta:hover {
+  background: var(--ink);
+}
+
+.cta.small {
+  margin-top: 0;
+  padding: 10px 20px;
+  background: var(--lime);
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.cta.small:hover {
+  background: var(--paper);
+}
+
 .hero h1 {
   margin: 0;
   font-weight: 880;
@@ -456,6 +485,10 @@ h2[id] {
 }
 
 .result-start {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
   align-self: center;
   max-width: 46ch;
   line-height: 1.45;
@@ -2077,5 +2110,334 @@ h2[id] {
 
   .wcard {
     transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------- guided tour */
+
+/* A hole in a dimmed page: the shadow darkens everything but the target, clicks pass through. */
+.tour-spot {
+  position: fixed;
+  z-index: 60;
+  border-radius: 18px;
+  box-shadow: 0 0 0 200vmax rgba(14, 10, 30, 0.72);
+  pointer-events: none;
+  transition:
+    top 380ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    left 380ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 380ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tour-spot.none {
+  inset: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: rgba(14, 10, 30, 0.72);
+}
+
+.tour-spot.waiting::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 3px solid var(--lime);
+  border-radius: inherit;
+  animation: beckon 1100ms ease-out infinite;
+}
+
+@keyframes beckon {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+.tour-card {
+  position: fixed;
+  z-index: 61;
+  padding: 18px 20px 16px;
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 18px 50px rgba(14, 10, 30, 0.35);
+  transition:
+    top 380ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    left 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tour-card::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--arrow) - 9px);
+  width: 18px;
+  height: 18px;
+  background: var(--paper);
+  transform: rotate(45deg);
+}
+
+.tour-card.below::before {
+  top: -8px;
+}
+
+.tour-card.above::before {
+  bottom: -8px;
+}
+
+.tour-card.over::before {
+  display: none;
+}
+
+.tour-card :focus-visible {
+  outline-color: var(--violet);
+}
+
+.tour-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tour-kicker {
+  font-weight: 700;
+  font-variation-settings: "wdth" 85;
+  color: var(--violet);
+}
+
+.tour-dots {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tour-dots li {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  opacity: 0.35;
+}
+
+.tour-dots li.now {
+  background: var(--violet);
+  border-color: var(--violet);
+  opacity: 1;
+}
+
+.tour-dots li.done {
+  background: var(--lime);
+  opacity: 1;
+}
+
+.tour-title {
+  margin: 8px 0 0;
+  font-weight: 850;
+  font-variation-settings: "wdth" 112;
+  font-size: 1.4rem;
+  line-height: 1.15;
+}
+
+.tour-text {
+  margin: 8px 0 0;
+  line-height: 1.45;
+}
+
+.tour-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px 12px;
+  margin-top: 16px;
+}
+
+.tour-close {
+  margin-right: auto;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  opacity: 0.7;
+}
+
+.tour-primary,
+.tour-secondary {
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-weight: 750;
+  font-variation-settings: "wdth" 108;
+}
+
+.tour-primary {
+  border: 0;
+  background: var(--violet);
+  color: var(--paper);
+}
+
+.tour-primary:hover:not(:disabled) {
+  background: var(--ink);
+}
+
+.tour-secondary {
+  border: 2px solid var(--ink);
+  background: transparent;
+}
+
+/* ---------------------------------------------------------------- tour verdict */
+
+.verdict {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  background: var(--lime);
+  color: var(--ink);
+  animation: verdict-in 650ms cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+@keyframes verdict-in {
+  from {
+    clip-path: circle(0% at 50% 100%);
+  }
+  to {
+    clip-path: circle(150% at 50% 100%);
+  }
+}
+
+.verdict :focus-visible {
+  outline-color: var(--ink);
+}
+
+.verdict-inner {
+  width: 100%;
+  max-width: 1120px;
+  padding: 48px 24px;
+}
+
+.verdict-title {
+  margin: 0;
+  font-weight: 800;
+  font-variation-settings: "wdth" 112;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+}
+
+.verdict-figs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 40px 56px;
+  margin-top: 28px;
+}
+
+/* Each figure is pressed on like the receipt stamps, one after the other. */
+.fig {
+  container-type: inline-size;
+  animation: fig-in 420ms var(--delay, 0ms) cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+
+@keyframes fig-in {
+  from {
+    opacity: 0;
+    transform: scale(1.35) rotate(-3deg);
+  }
+}
+
+.fig-big {
+  margin: 0;
+  font-weight: 900;
+  font-variation-settings: "wdth" 125;
+  /* Sized to its own column, so two figures side by side never touch. */
+  font-size: min(10.5rem, 25cqi);
+  line-height: 0.85;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.fig-pct {
+  font-size: 0.55em;
+  vertical-align: 0.55em;
+  margin-right: 0.04em;
+}
+
+.fig-label {
+  margin: 6px 0 0;
+  font-weight: 850;
+  font-variation-settings: "wdth" 112;
+  font-size: clamp(1.6rem, 4vw, 2.6rem);
+  line-height: 1;
+}
+
+.fig-detail {
+  max-width: 42ch;
+  margin: 16px 0 0;
+  font-size: 1.1rem;
+  line-height: 1.5;
+}
+
+.fig-detail s {
+  opacity: 0.6;
+}
+
+.fig-detail b {
+  font-weight: 850;
+}
+
+.verdict-waste {
+  max-width: 72ch;
+  margin: 40px 0 0;
+  padding-top: 20px;
+  border-top: 2px solid var(--ink);
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+
+.verdict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.verdict-primary,
+.verdict-secondary {
+  padding: 14px 26px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-variation-settings: "wdth" 110;
+  font-size: 1.05rem;
+}
+
+.verdict-primary {
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: var(--lime);
+}
+
+.verdict-secondary {
+  border: 2px solid var(--ink);
+  background: transparent;
+}
+
+.verdict-secondary:hover {
+  background: rgba(26, 21, 48, 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-spot,
+  .tour-card {
+    transition: none;
+  }
+
+  .tour-spot.waiting::after,
+  .verdict,
+  .fig {
+    animation: none;
   }
 }

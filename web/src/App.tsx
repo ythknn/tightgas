@@ -7,12 +7,16 @@ import { demoWallet, injectedWallet, requestFaucet, type Wallet } from "./lib/wa
 import { Limits } from "./components/Limits";
 import { Receipt } from "./components/Receipt";
 import { SendResult, type Sending } from "./components/SendResult";
+import { TOUR, Tour, type TourState } from "./components/Tour";
+import { Verdict } from "./components/Verdict";
 import { GasAudit } from "./components/GasAudit";
 import { HowItWorks } from "./components/HowItWorks";
 import { Story } from "./components/Story";
 import { Vault } from "./components/Vault";
 
 const STORY_SEEN = "tightgas.storySeen";
+/** Enough test MON for the tour's three sends, each of which reserves its whole limit up front. */
+const TOUR_FUNDS = 12n * 10n ** 16n;
 
 export function App() {
   const [wallet, setWallet] = useState<Wallet>(() => demoWallet());
@@ -25,14 +29,32 @@ export function App() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [sample, setSample] = useState<Sample>();
   const [story, setStory] = useState(() => localStorage.getItem(STORY_SEEN) !== "1");
+  const [tour, setTour] = useState<TourState | null>(null);
+  const [verdict, setVerdict] = useState<TourState["results"] | null>(null);
 
   const closeStory = () => {
     localStorage.setItem(STORY_SEEN, "1");
     setStory(false);
   };
-  const tryIt = () => {
-    closeStory();
-    requestAnimationFrame(() => document.getElementById("limits-title")?.scrollIntoView());
+  const startTour = () => {
+    if (story) closeStory();
+    setVerdict(null);
+    setSendError(undefined);
+    const low = wallet.kind === "demo" && balance !== undefined && balance < TOUR_FUNDS;
+    setTour({ step: 0, phase: low ? "fund" : "click", results: {} });
+  };
+  const nextStep = () => {
+    if (!tour) return;
+    if (tour.step < TOUR.length - 1) {
+      setTour({ step: tour.step + 1, phase: "click", results: tour.results });
+    } else {
+      setVerdict(tour.results);
+      setTour(null);
+    }
+  };
+  const showReceipts = () => {
+    setVerdict(null);
+    requestAnimationFrame(() => document.getElementById("receipts-title")?.scrollIntoView({ block: "start" }));
   };
 
   const loadBalance = useCallback(() => {
@@ -63,20 +85,36 @@ export function App() {
       await testnet.waitForTransactionReceipt({ hash });
       loadBalance();
     } catch (e) {
-      setError(errorMessage(e));
+      const message = errorMessage(e);
+      setError(message);
+      setTour((t) => (t && (t.phase === "fund" || t.phase === "error") ? { ...t, error: message } : t));
     } finally {
       setFunding(false);
     }
   }
 
+  // The tour's first step waits for the faucet: move on as soon as the MON lands.
+  useEffect(() => {
+    if (tour?.phase === "fund" && balance !== undefined && balance >= TOUR_FUNDS) {
+      setTour({ ...tour, phase: "click", error: undefined });
+    }
+  }, [tour, balance]);
+
   async function onSend(kind: Sending["kind"], n: number) {
+    // Only the lit button moves the tour along.
+    const touring = tour !== null && (tour.phase === "click" || tour.phase === "error") && TOUR[tour.step] === kind;
+    const forStep = (t: TourState | null) => t !== null && TOUR[t.step] === kind && t.phase === "sending";
+    if (touring && tour) setTour({ ...tour, phase: "sending", error: undefined });
     setSendError(undefined);
     setSending({ kind, n, stage: "quote" });
     try {
       const r = await send(wallet, kind, n, (stage, hash) => setSending({ kind, n, stage, hash }));
       setReceipts((list) => [r, ...list]);
+      if (touring) setTour((t) => (t && forStep(t) ? { ...t, phase: "done", results: { ...t.results, [kind]: r } } : t));
     } catch (e) {
-      setSendError(errorMessage(e));
+      const message = errorMessage(e);
+      setSendError(message);
+      if (touring) setTour((t) => (t && forStep(t) ? { ...t, phase: "error", error: message } : t));
     } finally {
       setSending(undefined);
       loadBalance();
@@ -107,7 +145,7 @@ export function App() {
           <span className="bal">{balance === undefined ? "…" : `${mon(balance, 3)} MON`}</span>
           {wallet.kind === "demo" ? (
             <>
-              <button type="button" className="chip" onClick={fund} disabled={funding}>
+              <button type="button" className="chip" data-tour="fund" onClick={fund} disabled={funding}>
                 {funding ? "MON geliyor…" : "1 MON al"}
               </button>
               <button type="button" className="chip" onClick={connectInjected}>
@@ -130,6 +168,9 @@ export function App() {
             şişirir ve fazlasını sen ödersin. TightGas limiti ihtiyaca göre sıkı tutar. Gaz yine de yetmezse
             ücretini aynı işlemde kasadan geri öder.
           </p>
+          <button type="button" className="cta" onClick={startTour}>
+            Üç adımda dene
+          </button>
           {sample && sample.limitGas > 0n && (
             <p className="live">
               Ana ağda şu an: son {sample.items.length} kontrat çağrısı, kesilen gazın{" "}
@@ -152,8 +193,20 @@ export function App() {
           </p>
         )}
 
-        <Limits wallet={wallet} busy={sending?.kind ?? null} refreshKey={refreshKey} onSend={onSend}>
-          <SendResult sending={sending} last={receipts[0]} error={sendError} sent={receipts} />
+        <Limits
+          wallet={wallet}
+          busy={sending?.kind ?? null}
+          refreshKey={refreshKey}
+          onSend={onSend}
+          allowed={tour ? (tour.phase === "click" || tour.phase === "error" ? [TOUR[tour.step]] : []) : undefined}
+        >
+          <SendResult
+            sending={sending}
+            last={receipts[0]}
+            error={sendError}
+            sent={receipts}
+            onTour={tour ? undefined : startTour}
+          />
         </Limits>
 
         <section className="receipts" aria-labelledby="receipts-title">
@@ -174,7 +227,21 @@ export function App() {
         <Vault wallet={wallet} refreshKey={refreshKey} onChanged={loadBalance} />
       </main>
 
-      {story && <Story sample={sample} onClose={closeStory} onTry={tryIt} />}
+      {story && <Story sample={sample} onClose={closeStory} onTry={startTour} />}
+      {tour && (
+        <Tour
+          tour={tour}
+          canFund={wallet.kind === "demo"}
+          funding={funding}
+          onFund={fund}
+          onRetry={() => setTour({ ...tour, phase: "click", error: undefined })}
+          onNext={nextStep}
+          onClose={() => setTour(null)}
+        />
+      )}
+      {verdict && (
+        <Verdict results={verdict} onReceipts={showReceipts} onAgain={startTour} onClose={() => setVerdict(null)} />
+      )}
     </>
   );
 }

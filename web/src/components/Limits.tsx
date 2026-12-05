@@ -13,6 +13,8 @@ type Props = {
   onSend: (kind: Kind, n: number) => void;
   /** The result of the last send, shown right under the buttons. */
   children?: ReactNode;
+  /** During the tour only the lit button works; undefined means all of them. */
+  allowed?: Kind[];
 };
 
 /**
@@ -29,7 +31,7 @@ function LimitBar({ need, limit, scale, extra }: { need: bigint; limit: bigint; 
   );
 }
 
-export function Limits({ wallet, busy, refreshKey, onSend, children }: Props) {
+export function Limits({ wallet, busy, refreshKey, onSend, children, allowed }: Props) {
   const [n, setN] = useState(10);
   const [q, setQ] = useState<Quote>();
   const [error, setError] = useState<string>();
@@ -46,7 +48,8 @@ export function Limits({ wallet, busy, refreshKey, onSend, children }: Props) {
     };
   }, [n, wallet?.address, refreshKey]);
 
-  const disabled = !wallet || busy !== null || !q;
+  const blocked = !wallet || busy !== null || !q;
+  const off = (kind: Kind) => blocked || (allowed !== undefined && !allowed.includes(kind));
   const scale = q ? (q.normalLimit > q.guarded.gas ? q.normalLimit : q.guarded.gas) : 1n;
 
   return (
@@ -89,7 +92,13 @@ export function Limits({ wallet, busy, refreshKey, onSend, children }: Props) {
             <dt>Gaz limiti</dt>
             <dd>{q ? gas(q.normalLimit) : "…"}</dd>
           </dl>
-          <button type="button" className="send" disabled={disabled} onClick={() => onSend("normal", n)}>
+          <button
+            type="button"
+            className="send"
+            data-tour="normal"
+            disabled={off("normal")}
+            onClick={() => onSend("normal", n)}
+          >
             {busy === "normal" ? "Gönderiliyor…" : "Normal gönder"}
           </button>
         </div>
@@ -119,10 +128,22 @@ export function Limits({ wallet, busy, refreshKey, onSend, children }: Props) {
             <dt>Gaz limiti</dt>
             <dd>{q ? gas(q.guarded.gas) : "…"}</dd>
           </dl>
-          <button type="button" className="send primary" disabled={disabled} onClick={() => onSend("guarded", n)}>
+          <button
+            type="button"
+            className="send primary"
+            data-tour="guarded"
+            disabled={off("guarded")}
+            onClick={() => onSend("guarded", n)}
+          >
             {busy === "guarded" ? "Gönderiliyor…" : "Kaskolu gönder"}
           </button>
-          <button type="button" className="quiet" disabled={disabled} onClick={() => onSend("refund", n)}>
+          <button
+            type="button"
+            className="quiet"
+            data-tour="refund"
+            disabled={off("refund")}
+            onClick={() => onSend("refund", n)}
+          >
             {busy === "refund" ? "Gönderiliyor…" : "İadeyi dene: gazı yarıya indir"}
           </button>
         </div>

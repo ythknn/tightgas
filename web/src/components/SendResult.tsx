@@ -135,10 +135,12 @@ type Props = {
   last?: Sent;
   error?: string;
   sent: Sent[];
+  /** Starts the guided tour; left out while the tour runs. */
+  onTour?: () => void;
 };
 
 /** What the last click did, right under the buttons that did it. */
-export function SendResult({ sending, last, error, sent }: Props) {
+export function SendResult({ sending, last, error, sent, onTour }: Props) {
   const tried = new Set(sent.filter((r) => r.ok).map((r) => r.kind));
   const next = ORDER.find((o) => !tried.has(o.kind));
 
@@ -197,14 +199,19 @@ export function SendResult({ sending, last, error, sent }: Props) {
     );
   } else {
     body = (
-      <p className="result-start">
-        Üçünü sırayla dene. Her birinin sonucu burada, fişi aşağıda çıkar.
-      </p>
+      <div className="result-start">
+        <p>Üçünü sırayla dene. Her birinin sonucu burada, fişi aşağıda çıkar.</p>
+        {onTour && (
+          <button type="button" className="cta small" onClick={onTour}>
+            Adım adım göster
+          </button>
+        )}
+      </div>
     );
   }
 
   return (
-    <div className="result" aria-live="polite">
+    <div className="result" data-tour="result" aria-live="polite">
       {body}
       <ol className="tries" aria-label="Deneme sırası">
         {ORDER.map((o) => (
