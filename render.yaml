@@ -1,0 +1,12 @@
+# Render Blueprint: the web app as a static site (a backup copy of the Vercel deploy).
+# The smart contracts run on Monad testnet, not here; the site talks to them from the browser.
+services:
+  - type: web
+    runtime: static
+    name: tightgas
+    branch: main
+    buildCommand: cd web && npx -y pnpm@10.33.2 install --frozen-lockfile && npx -y pnpm@10.33.2 build
+    staticPublishPath: web/dist
+    envVars:
+      - key: NODE_VERSION
+        value: 22.12.0
