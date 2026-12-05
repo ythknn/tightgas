@@ -311,3 +311,8 @@ The site is fully static (`web/dist`); it needs no server and no secrets.
 - **Vercel:** Import this repository with Root Directory `web` (Vercel picks it on its own). `web/vercel.json`
   sets the install and build commands and the output folder.
 - **Render:** New → Blueprint, pick this repository. `render.yaml` creates a static site with the same build.
+
+## Lisans / License
+
+[MIT](LICENSE). Kodu kullanabilir, değiştirebilir ve dağıtabilirsin; lisans metnini koruman yeterli.
+You may use, change and share the code; just keep the license notice.
