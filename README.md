@@ -6,6 +6,7 @@
 
 | | |
 |---|---|
+| Canlı demo / Live demo | https://tightgas.onrender.com |
 | Akıllı kontrat / Smart contract | [`TightGuard` on Monad testnet](https://testnet.monadvision.com/address/0x79E06DD55E37933063a7F18669410BaC82802c59) |
 | Ölçümler / Measurements | [`contracts/MEASUREMENTS.md`](contracts/MEASUREMENTS.md) |
 
@@ -76,7 +77,7 @@ denediğimizde de sonuç tuttu: %47 tasarruf, kasa +0,058 MON. Ayrıntılar:
 |---|---|---|
 | `TightGuard`: koruma ve kasa | Monad testnet (zincir 10143) | [`0x79E06DD5…2c59`](https://testnet.monadvision.com/address/0x79E06DD55E37933063a7F18669410BaC82802c59) |
 | `GasHeavy`: demo’daki mint’in kontratı | Monad testnet | [`0x8068A383…7299`](https://testnet.monadvision.com/address/0x8068A38323C31644636f71792dCEafafb48f7299) |
-| Web sitesi | Vercel, yedek kopyası Render’da | |
+| Web sitesi | Render (ve Vercel) | https://tightgas.onrender.com |
 
 Akıllı kontrat bir sunucuda değil, **blokzincirin kendisinde** çalışır. Web sitesi yalnızca arayüzdür: tarayıcın
 kontratla doğrudan Monad’ın herkese açık RPC’si üzerinden konuşur. Arada bizim bir sunucumuz yok.
@@ -188,7 +189,7 @@ limits and the vault still ends up ahead (+0.033 MON). Set up on older blocks an
 |---|---|---|
 | `TightGuard`: the guard and the vault | Monad testnet (chain 10143) | [`0x79E06DD5…2c59`](https://testnet.monadvision.com/address/0x79E06DD55E37933063a7F18669410BaC82802c59) |
 | `GasHeavy`: the demo mint’s contract | Monad testnet | [`0x8068A383…7299`](https://testnet.monadvision.com/address/0x8068A38323C31644636f71792dCEafafb48f7299) |
-| Website | Vercel, with a backup copy on Render | |
+| Website | Render (and Vercel) | https://tightgas.onrender.com |
 
 The smart contract does not run on a server; it runs **on the blockchain itself**. The website is only the
 interface: your browser talks to the contract directly through Monad’s public RPC. There is no server of ours
