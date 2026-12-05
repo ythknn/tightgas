@@ -35,7 +35,7 @@ function throttledFetch(concurrent: number, spacingMs: number): typeof fetch {
     });
 }
 
-/** The page polls testnet from several places at once (pump quotes, vault, ledger, balance). */
+/** The page polls testnet from several places at once (send quotes, vault, ledger, balance). */
 export const testnet = createPublicClient({
   chain: monadTestnet,
   transport: http(undefined, { fetchFn: throttledFetch(4, 60), retryCount: 4, retryDelay: 600 }),

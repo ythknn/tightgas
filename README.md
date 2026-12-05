@@ -19,8 +19,9 @@ Each call pays a small premium (2 gwei per gas, about 2% of the fee); LPs who fu
   - `deployments/10143.json`: testnet addresses
   - `MEASUREMENTS.md`: results
 - `web/`: the dApp (Vite, React, viem), in Turkish
-  - Pump: the same mint sent with a wallet-style 1.25× limit and through the guard, side by side, with a
-    printed receipt for each; a third button underfunds the call on purpose to show the refund
+  - Two limits: the same mint sent with a wallet-style 1.25× limit and through the guard, side by side, each
+    limit drawn to scale (what the call needs, then the padding or the guard's overhead), with a printed
+    receipt per send; a third button underfunds the call on purpose to show the refund
   - Gas receipt: re-estimates the latest mainnet contract calls on their parent block's state and shows how
     much of the charged limit went unused; paste any mainnet hash or explorer link for its own receipt
   - Vault: deposit and redeem MON, live ledger of premiums, refunds, deposits and withdrawals

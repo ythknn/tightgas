@@ -5,7 +5,7 @@ import { mon, pct, short } from "./lib/format";
 import { send, type Kind, type Sent } from "./lib/guard";
 import type { Sample } from "./lib/waste";
 import { demoWallet, injectedWallet, requestFaucet, type Wallet } from "./lib/wallet";
-import { Pump } from "./components/Pump";
+import { Limits } from "./components/Limits";
 import { Receipt } from "./components/Receipt";
 import { GasAudit } from "./components/GasAudit";
 import { Vault } from "./components/Vault";
@@ -82,7 +82,7 @@ export function App() {
       <header className="bar">
         <span className="wordmark">TightGas</span>
         <nav className="jump" aria-label="Bölümler">
-          <a href="#pump-title">Pompa</a>
+          <a href="#limits-title">Gönder</a>
           <a href="#audit-title">Gaz fişi</a>
           <a href="#vault-title">Kasa</a>
         </nav>
@@ -137,7 +137,7 @@ export function App() {
           </p>
         )}
 
-        <Pump wallet={wallet} busy={busy} refreshKey={refreshKey} onSend={onSend} />
+        <Limits wallet={wallet} busy={busy} refreshKey={refreshKey} onSend={onSend} />
 
         <section className="receipts" aria-label="Fişler">
           {receipts.length === 0 ? (
