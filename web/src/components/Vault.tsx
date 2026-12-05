@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { BaseError, parseEther } from "viem";
+import { parseEther } from "viem";
 import { explorerTx } from "../lib/chain";
-import { mon, short } from "../lib/format";
+import { errorMessage, mon, short } from "../lib/format";
 import { deposit, redeem, useLedger, vaultState, type Entry, type VaultState } from "../lib/vault";
 import type { Wallet } from "../lib/wallet";
 
@@ -42,7 +42,7 @@ export function Vault({ wallet, refreshKey, onChanged }: Props) {
       setTick((t) => t + 1);
       onChanged();
     } catch (e) {
-      setError(e instanceof BaseError ? e.shortMessage : e instanceof Error ? e.message : String(e));
+      setError(errorMessage(e));
     } finally {
       setBusy(null);
     }

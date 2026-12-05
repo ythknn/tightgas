@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { BaseError } from "viem";
 import { testnet } from "./lib/chain";
-import { mon, pct, short } from "./lib/format";
+import { errorMessage, mon, pct, short } from "./lib/format";
 import { send, type Kind, type Sent } from "./lib/guard";
 import type { Sample } from "./lib/waste";
 import { demoWallet, injectedWallet, requestFaucet, type Wallet } from "./lib/wallet";
@@ -11,12 +10,6 @@ import { GasAudit } from "./components/GasAudit";
 import { HowItWorks } from "./components/HowItWorks";
 import { Story } from "./components/Story";
 import { Vault } from "./components/Vault";
-
-function message(e: unknown): string {
-  if (e instanceof BaseError) return e.shortMessage;
-  if (e instanceof Error) return e.message;
-  return String(e);
-}
 
 const STORY_SEEN = "tightgas.storySeen";
 
@@ -56,7 +49,7 @@ export function App() {
     try {
       setWallet(await injectedWallet());
     } catch (e) {
-      setError(message(e));
+      setError(errorMessage(e));
     }
   }
 
@@ -68,7 +61,7 @@ export function App() {
       await testnet.waitForTransactionReceipt({ hash });
       loadBalance();
     } catch (e) {
-      setError(message(e));
+      setError(errorMessage(e));
     } finally {
       setFunding(false);
     }
@@ -81,7 +74,7 @@ export function App() {
       const r = await send(wallet, kind, n);
       setReceipts((list) => [r, ...list]);
     } catch (e) {
-      setError(message(e));
+      setError(errorMessage(e));
     } finally {
       setBusy(null);
       loadBalance();

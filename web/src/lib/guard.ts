@@ -9,6 +9,7 @@ import {
 } from "viem";
 import { monadTestnet } from "viem/chains";
 import { testnet } from "./chain";
+import { mon } from "./format";
 import type { Wallet } from "./wallet";
 import { deployment, gasHeavyAbi, tightGuardAbi } from "../generated/contracts";
 
@@ -154,8 +155,18 @@ async function sendAndWait(
   wallet: Wallet,
   tx: { to: Address; data: Hex; gas: bigint; value?: bigint; accessList?: AccessList },
 ) {
-  const block = await testnet.getBlock();
+  const [block, balance] = await Promise.all([testnet.getBlock(), testnet.getBalance({ address: wallet.address })]);
   const base = block.baseFeePerGas ?? 100_000_000_000n;
+  const maxFeePerGas = base * 2n + TIP;
+  // The node reserves gas × maxFeePerGas + value up front and rejects the transaction with a bare
+  // "invalid parameters" error if the wallet can't cover it, so check first and say what is missing.
+  const reserve = tx.gas * maxFeePerGas + (tx.value ?? 0n);
+  if (balance < reserve) {
+    throw new Error(
+      `Cüzdanda yeterli MON yok: bu işlem gönderilirken ${mon(reserve, 4)} MON ayrılıyor, bakiyen ${mon(balance, 4)} MON. ` +
+        `Üstteki “1 MON al” ile test MON'u iste.`,
+    );
+  }
   const hash = await wallet.client.sendTransaction({
     account: wallet.client.account ?? wallet.address,
     chain: monadTestnet,
@@ -164,7 +175,7 @@ async function sendAndWait(
     value: tx.value ?? 0n,
     gas: tx.gas,
     accessList: tx.accessList,
-    maxFeePerGas: base * 2n + TIP,
+    maxFeePerGas,
     maxPriorityFeePerGas: TIP,
   });
   return { hash, receipt: await testnet.waitForTransactionReceipt({ hash }) };
