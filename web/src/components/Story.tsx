@@ -2,11 +2,35 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, typ
 import type { Sample } from "../lib/waste";
 
 /** Measured on 2026-12-05 by contracts/script/mainnet_savings.py: 210 calls over ~5.5 hours of mainnet. */
-const MEASURED = { unused: 45.3, median: 1.3, p90: 2.8, wasted: 10_752_473_331_217_950_000n, count: 210 };
+const MEASURED = {
+  unused: 45.3,
+  median: 1.3,
+  p90: 2.8,
+  max: 10.2,
+  wasted: 10_752_473_331_217_948_614n,
+  count: 210,
+};
+
+type Card = { hash: string; limit: bigint; need: bigint; wasted: bigint };
+
+/** The five calls in that run that paid the most for gas they never used. */
+const CARDS: Card[] = [
+  { hash: "0xfa54b6184d7f9a5ffe476ec47fa027507110eb369e6d9fca46da45151b467376", limit: 500_000n, need: 231_787n, wasted: 2_095_813_266_174_138_621n },
+  { hash: "0x9cc2a8af1e8f8e191fa86d6ba63be7f5144bf42791eee355eeb9c9605d281c86", limit: 14_979_104n, need: 3_177_122n, wasted: 1_203_802_164_000_000_000n },
+  { hash: "0xb6a442120b78ea1bdc824eff096ba364b618958b6191c58168d4b5430fa6eeb1", limit: 558_289n, need: 224_068n, wasted: 299_326_155_449_927_397n },
+  { hash: "0xe774d9b7f72c693728c866a00032ed47b1bf652b45f74922d4da41d3afefc257", limit: 3_282_500n, need: 1_017_581n, wasted: 285_379_794_000_000_000n },
+  { hash: "0x1279b1473b47fb283ceb1d87869b6e661f43d0daba764ec9cef910bb960e00c8", limit: 4_202_312n, need: 1_473_375n, wasted: 278_351_574_000_000_000n },
+];
 
 const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const tr = (x: number, digits: number) =>
   x.toLocaleString("tr-TR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const monTr = (wei: bigint) => {
+  const x = Number(wei) / 1e18;
+  return tr(x, x >= 1 ? 2 : x >= 0.01 ? 3 : 5);
+};
+const gasTr = (g: bigint) => Number(g).toLocaleString("tr-TR");
+const shortHash = (h: string) => `${h.slice(0, 6)}…${h.slice(-4)}`;
 
 /** Counts up to `to` once, when the slide appears. */
 function CountUp({ to, format }: { to: number; format: (x: number) => string }) {
@@ -29,7 +53,212 @@ function CountUp({ to, format }: { to: number; format: (x: number) => string }) 
   return <>{format(x)}</>;
 }
 
-type Slide = { tone: "ink" | "violet" | "paper" | "deep" | "light"; ms: number; body: ReactNode };
+/** Comet streaks flying out of the centre, fixed so every visit draws the same burst. */
+const STREAKS = Array.from({ length: 18 }, (_, i) => ({
+  "--a": `${(i * 137.5) % 360}deg`,
+  "--delay": `${-((i * 0.31) % 1.8).toFixed(2)}s`,
+  "--len": `${70 + ((i * 53) % 120)}px`,
+  "--w": `${3 + (i % 3) * 1.6}px`,
+}));
+
+function Fx({ kind }: { kind: Slide["fx"] }) {
+  if (kind === "warp") {
+    return (
+      <div className="fx fx-warp" aria-hidden="true">
+        {STREAKS.map((s, k) => (
+          <span key={k} className="streak" style={s as CSSProperties} />
+        ))}
+      </div>
+    );
+  }
+  return <div className={`fx fx-${kind}`} aria-hidden="true" />;
+}
+
+/** A thermal-camera field: fractal noise mapped through a dark, green, red, violet, aqua, white palette. */
+function Thermal({ seed }: { seed: number }) {
+  const id = `thermal-${seed}`;
+  return (
+    <svg className="thermal" viewBox="0 0 300 180" preserveAspectRatio="none" aria-hidden="true">
+      <filter id={id} x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.009 0.014" numOctaves="2" seed={seed} />
+        <feColorMatrix values="0.4 0.4 0.2 0 0  0.4 0.4 0.2 0 0  0.4 0.4 0.2 0 0  0 0 0 0 1" />
+        <feComponentTransfer>
+          <feFuncR type="linear" slope="3.4" intercept="-1.4" />
+          <feFuncG type="linear" slope="3.4" intercept="-1.4" />
+          <feFuncB type="linear" slope="3.4" intercept="-1.4" />
+        </feComponentTransfer>
+        <feComponentTransfer>
+          <feFuncR type="table" tableValues="0.08 0.08 0.36 1 0.52 0.55 0.97" />
+          <feFuncG type="table" tableValues="0.07 0.07 0.78 0.34 0.43 0.94 1" />
+          <feFuncB type="table" tableValues="0.11 0.11 0.27 0.36 1 0.9 0.97" />
+        </feComponentTransfer>
+      </filter>
+      <rect width="300" height="180" filter={`url(#${id})`} />
+    </svg>
+  );
+}
+
+/** Need against limit as a ring: the lit arc is what the call used, the hatched rest was paid for nothing. */
+function Gauge({ used, children }: { used: number; children: ReactNode }) {
+  return (
+    <span className="gauge" style={{ "--used": used } as CSSProperties}>
+      <span className="gauge-face">{children}</span>
+    </span>
+  );
+}
+
+function WasteCard({ card, rank, depth }: { card: Card; rank: number; depth: number }) {
+  const used = Number(card.need) / Number(card.limit);
+  return (
+    <span className={depth > 0 ? "wcard behind" : "wcard"} style={{ "--depth": depth } as CSSProperties}>
+      <span className="wcard-body">
+        <Gauge used={used}>
+          <b>{tr(Number(card.limit) / Number(card.need), 1)}×</b>
+          <small>ihtiyacın</small>
+        </Gauge>
+        <span className="wcard-name">{shortHash(card.hash)}</span>
+        <span className="wcard-stats">
+          <span>
+            <small>Boşa giden</small>
+            <b>{monTr(card.wasted)}</b>
+            <em>MON</em>
+          </span>
+          <span>
+            <small>Gaz limiti</small>
+            <b>{gasTr(card.limit)}</b>
+            <em>{gasTr(card.need)} yeterdi</em>
+          </span>
+        </span>
+      </span>
+      <span className="wcard-tab">
+        <span className="tab-brand">TightGas 2026</span>
+        <span className="tab-rank">{rank}. en çok boşa ödeyen</span>
+      </span>
+    </span>
+  );
+}
+
+/** A foil pack: drag across it (or press it) to tear it open, then tap through the cards. */
+function Pack({ cards, onDone }: { cards: Card[]; onDone: () => void }) {
+  const [phase, setPhase] = useState<"sealed" | "torn" | "open">("sealed");
+  const [tear, setTear] = useState(0);
+  const [k, setK] = useState(0);
+  const [gone, setGone] = useState<number | null>(null);
+  const drag = useRef<{ x: number; moved: boolean } | null>(null);
+  const dragged = useRef(false);
+
+  const open = () => {
+    if (phase !== "sealed") return;
+    setTear(1);
+    setPhase("torn");
+    window.setTimeout(() => setPhase("open"), reduced() ? 0 : 620);
+  };
+
+  const onDown = (e: PointerEvent<HTMLButtonElement>) => {
+    drag.current = { x: e.clientX, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onMove = (e: PointerEvent<HTMLButtonElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    const dx = Math.abs(e.clientX - d.x);
+    if (dx > 6) d.moved = true;
+    setTear(Math.min(1, dx / (e.currentTarget.offsetWidth * 0.6)));
+  };
+  const onUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d?.moved) return; // a plain press: onClick opens it
+    dragged.current = true;
+    if (tear > 0.45) open();
+    else setTear(0);
+  };
+  const onClick = () => {
+    if (dragged.current) {
+      dragged.current = false;
+      return;
+    }
+    open();
+  };
+
+  if (phase !== "open") {
+    return (
+      <div className="pack-scene">
+        <h2 className="s-head">Beş işlem kullanmadığı gaza herkesten çok ödedi.</h2>
+        <p className="s-text">Hepsi bu pakette.</p>
+        <button
+          type="button"
+          className={`pack ${phase}`}
+          style={{ "--tear": tear } as CSSProperties}
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerCancel={() => {
+            drag.current = null;
+            setTear(0);
+          }}
+          onClick={onClick}
+          aria-label="Paketi aç"
+        >
+          <span className="pack-strip" />
+          <span className="pack-title">Boşa en çok ödeyenler</span>
+          <span className="pack-side">2026 gaz özeti</span>
+          <span className="pack-foot">
+            <span>İşlem kartları</span>
+            <span>1–{cards.length}</span>
+          </span>
+        </button>
+        <p className="s-hint">
+          Açmak için üstünden yırt
+          <br />
+          <i>*cırrt*</i>
+        </p>
+      </div>
+    );
+  }
+
+  const last = k === cards.length - 1;
+  const advance = () => {
+    if (last) {
+      onDone();
+      return;
+    }
+    setGone(k);
+    setK(k + 1);
+  };
+
+  return (
+    <div className="deck-scene">
+      <p className="deck-rank" key={k}>
+        {k + 1}.
+      </p>
+      <button type="button" className="deck" onClick={advance} aria-label={last ? "Devam et" : "Sonraki kart"}>
+        {cards
+          .slice(k, k + 4)
+          .map((c, j) => <WasteCard key={c.hash} card={c} rank={k + j + 1} depth={j} />)
+          .reverse()}
+        {gone !== null && (
+          <span className="wcard-leaving" key={`gone-${gone}`} onAnimationEnd={() => setGone(null)}>
+            <WasteCard card={cards[gone]} rank={gone + 1} depth={0} />
+          </span>
+        )}
+        <span className="spark s1" />
+        <span className="spark s2" />
+        <span className="spark s3" />
+        <span className="spark s4" />
+      </button>
+      <p className="s-hint">{last ? "Devam etmek için dokun" : "Sonraki kart için dokun"}</p>
+    </div>
+  );
+}
+
+type Slide = {
+  hue: "lime" | "lilac" | "coral";
+  fx: "ripple" | "glow" | "warp";
+  /** 0: waits for the viewer instead of moving on by itself. */
+  ms: number;
+  body: ReactNode;
+};
 
 type Props = { sample?: Sample; onClose: () => void; onTry: () => void };
 
@@ -44,29 +273,34 @@ export function Story({ sample, onClose, onTry }: Props) {
 
   const slides: Slide[] = [
     {
-      tone: "ink",
-      ms: 5500,
+      hue: "lime",
+      fx: "ripple",
+      ms: 0,
       body: (
         <>
-          <p className="s-small s-brand">TightGas</p>
-          <h2 className="s-big">Monad gaz özetin hazır.</h2>
-          <p className="s-text">Ana ağda cüzdanların gaz için ne ödediğine birlikte bakalım. Ekrana dokunarak ilerle.</p>
+          <h2 className="s-head s-hero">Monad gaz özetin hazır</h2>
+          <p className="s-text">
+            5 Aralık'ta ana ağda {MEASURED.count} işleme baktık. Cüzdanların gaz için ne ödediğini birlikte görelim.
+          </p>
+          <button type="button" className="pill lime" onClick={() => setI(1)}>
+            İzlemeye başla
+          </button>
         </>
       ),
     },
     {
-      tone: "violet",
+      hue: "lilac",
+      fx: "glow",
       ms: 7000,
       body: (
         <>
-          <p className="s-small">Önce kural</p>
-          <h2 className="s-big">Monad, gaz limitinin tamamını keser.</h2>
+          <h2 className="s-head">Monad, gaz limitinin tamamını keser.</h2>
           <p className="s-text">İşlemin kullandığı kadarını değil, cüzdanın koyduğu tavanın hepsini.</p>
           <div className="s-bar" aria-hidden="true">
             <span className="s-bar-used" />
             <span className="s-bar-extra" />
           </div>
-          <p className="s-legend">
+          <p className="s-legend" aria-hidden="true">
             <span>kullanılan</span>
             <span>yine de ödenen</span>
           </p>
@@ -74,12 +308,13 @@ export function Story({ sample, onClose, onTry }: Props) {
       ),
     },
     {
-      tone: "paper",
+      hue: "coral",
+      fx: "ripple",
       ms: 6500,
       body: (
         <>
-          <p className="s-small">5 Aralık, 5,5 saat, {MEASURED.count} işlem</p>
-          <p className="s-number">
+          <p className="s-kicker">{MEASURED.count} işlem, 5,5 saat</p>
+          <p className="s-mega">
             <CountUp to={MEASURED.unused} format={(x) => `%${tr(x, 1)}`} />
           </p>
           <p className="s-text">Ana ağda ödenen gazın bu kadarı hiç kullanılmadı.</p>
@@ -87,97 +322,129 @@ export function Story({ sample, onClose, onTry }: Props) {
       ),
     },
     {
-      tone: "deep",
+      hue: "lilac",
+      fx: "glow",
       ms: 7000,
       body: (
         <>
-          <p className="s-small">Ne kadar şişiriyorlar?</p>
-          <p className="s-number">
+          <p className="s-kicker">Ne kadar şişiriyorlar?</p>
+          <p className="s-mega">
             <CountUp to={MEASURED.median} format={(x) => `${tr(x, 2)}×`} />
           </p>
           <p className="s-text">
-            Cüzdanlar limiti ortanca olarak ihtiyacın {tr(MEASURED.median, 1)} katı koyuyor. Her on işlemden birinde
-            bu oran {tr(MEASURED.p90, 1)} katı geçiyor.
+            Cüzdanlar limiti ortanca olarak ihtiyacın <b>{tr(MEASURED.median, 1)} katı</b> koyuyor. Her on işlemden
+            birinde bu oran <b>{tr(MEASURED.p90, 1)} katı</b> geçiyor.
           </p>
         </>
       ),
     },
     {
-      tone: "ink",
+      hue: "lilac",
+      fx: "glow",
+      ms: 0,
+      body: <Pack cards={CARDS} onDone={() => setI((k) => k + 1)} />,
+    },
+    {
+      hue: "lime",
+      fx: "ripple",
       ms: 7000,
       body: live ? (
         <>
-          <p className="s-small">Şu an, son {live.items.length} işlem</p>
-          <p className="s-number s-mon">
-            <CountUp to={wastedMon} format={(x) => tr(x, 4)} /> <span>MON</span>
+          <p className="s-kicker">Şu an, son {live.items.length} işlem</p>
+          <p className="s-mega s-mon">
+            <CountUp to={wastedMon} format={(x) => tr(x, 4)} />
+            <span>MON</span>
           </p>
-          <p className="s-text">Bu birkaç blokta kullanılmayan gaza ödenen MON. Sen bunu okurken de devam ediyor.</p>
+          <p className="s-text">Bu birkaç blokta kullanılmayan gaza ödendi. Sen bunu okurken de devam ediyor.</p>
         </>
       ) : (
         <>
-          <p className="s-small">{MEASURED.count} işlemin toplamı</p>
-          <p className="s-number s-mon">
-            <CountUp to={wastedMon} format={(x) => tr(x, 2)} /> <span>MON</span>
+          <p className="s-kicker">{MEASURED.count} işlemin toplamı</p>
+          <p className="s-mega s-mon">
+            <CountUp to={wastedMon} format={(x) => tr(x, 2)} />
+            <span>MON</span>
           </p>
-          <p className="s-text">Bu işlemlerde kullanılmayan gaza ödenen MON.</p>
+          <p className="s-text">Bu işlemlerde kullanılmayan gaza ödendi.</p>
         </>
       ),
     },
     {
-      tone: "light",
+      hue: "coral",
+      fx: "glow",
       ms: 6500,
       body: (
         <>
-          <p className="s-small">Peki neden şişiriyorlar?</p>
-          <h2 className="s-big">Gaz yetmezse işlem düşer, ücret yine kesilir.</h2>
+          <p className="s-kicker">Peki neden şişiriyorlar?</p>
+          <h2 className="s-head">Gaz yetmezse işlem düşer, ücret yine kesilir.</h2>
           <p className="s-text">Cüzdanlar bu riske karşı limiti büyük tutar. Aradaki farkı sen ödersin.</p>
         </>
       ),
     },
     {
-      tone: "violet",
+      hue: "lilac",
+      fx: "warp",
       ms: 8500,
       body: (
         <>
-          <p className="s-small s-brand-on">TightGas</p>
-          <h2 className="s-big">Limit ihtiyaca göre. Yetmezse ücret geri.</h2>
-          <ol className="s-steps">
-            <li>Gereken gaz, göndermeden hemen önce ölçülür.</li>
-            <li>Limit buna yakın konur, küçük bir prim kasaya gider.</li>
-            <li>Gaz yetmezse ücret aynı işlemde kasadan geri ödenir.</li>
-          </ol>
-        </>
-      ),
-    },
-    {
-      tone: "paper",
-      ms: 7000,
-      body: (
-        <>
-          <p className="s-small">Kasayı kim dolduruyor?</p>
-          <h2 className="s-big">MON yatıran herkes.</h2>
+          <h2 className="s-head">Bir şey daha var…</h2>
           <p className="s-text">
-            Yatıran, tgMON payı alır. Primler kasada kalır, iadeler oradan çıkar. Aradaki fark pay sahiplerinin.
+            TightGas limiti ihtiyaca göre koyar. Gaz yetmezse ücreti kasadan, aynı işlemde geri öder.
+          </p>
+          <p className="s-text s-quiet">
+            Karşılığında işlem türüne göre küçük bir prim kasaya gider. Kasaya MON yatıranlar bu primlerden pay alır.
           </p>
         </>
       ),
     },
     {
-      tone: "ink",
+      hue: "coral",
+      fx: "glow",
       ms: 0,
       body: (
-        <>
-          <h2 className="s-big">Kendin dene.</h2>
-          <p className="s-text">Testnet'te bedava MON al, aynı işlemi iki limitle gönder, farkı fişte gör.</p>
+        <div className="sum">
+          <h2 className="sum-title">Gaz yolculuğun</h2>
+          <div className="sum-card">
+            <div className="sum-art">
+              <Thermal seed={11} />
+              <Gauge used={1 - MEASURED.unused / 100}>
+                <b>%{tr(MEASURED.unused, 0)}</b>
+                <small>boşa</small>
+              </Gauge>
+            </div>
+            <dl className="sum-stats">
+              <div>
+                <dt>Kullanılmayan gaz</dt>
+                <dd>%{tr(MEASURED.unused, 1)}</dd>
+              </div>
+              <div>
+                <dt>Ortanca şişirme</dt>
+                <dd>{tr(MEASURED.median, 1)}×</dd>
+              </div>
+              <div>
+                <dt>Boşa giden</dt>
+                <dd>{tr(Number(MEASURED.wasted) / 1e18, 2)} MON</dd>
+              </div>
+              <div>
+                <dt>En şişkin limit</dt>
+                <dd>{tr(MEASURED.max, 1)}×</dd>
+              </div>
+            </dl>
+            <div className="sum-foot">
+              <span className="sum-logo" aria-hidden="true">
+                T
+              </span>
+              <span lang="en">tightgas · monad</span>
+            </div>
+          </div>
           <div className="s-actions">
-            <button type="button" className="s-cta" onClick={onTry}>
+            <button type="button" className="pill lime" onClick={onTry}>
               Denemeye başla
             </button>
-            <button type="button" className="s-again" onClick={() => setI(0)}>
+            <button type="button" className="pill" onClick={() => setI(0)}>
               Baştan izle
             </button>
           </div>
-        </>
+        </div>
       ),
     },
   ];
@@ -234,12 +501,13 @@ export function Story({ sample, onClose, onTry }: Props) {
     <div className="story-backdrop">
       <div
         ref={dialog}
-        className={`story tone-${slide.tone}`}
+        className={`story hue-${slide.hue}`}
         role="dialog"
         aria-modal="true"
         aria-label="Neden TightGas"
         tabIndex={-1}
       >
+        <Fx kind={slide.fx} key={`fx-${i}`} />
         <div className="story-progress" aria-hidden="true">
           {slides.map((s, k) => (
             <span key={k} className="seg">
@@ -252,15 +520,27 @@ export function Story({ sample, onClose, onTry }: Props) {
             </span>
           ))}
         </div>
-        <div className="story-bar">
-          <span className="story-count">
-            {i + 1}/{slides.length}
-          </span>
-          <button type="button" onClick={() => setPaused((p) => !p)} disabled={slide.ms === 0}>
-            {paused ? "Oynat" : "Durdur"}
+        <div className="story-top">
+          <button type="button" className="round" onClick={onClose} aria-label="Kapat">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
           </button>
-          <button type="button" onClick={onClose}>
-            Kapat
+          <span className="story-mark">
+            TightGas <span>
+              {i + 1}/{slides.length}
+            </span>
+          </span>
+          <button
+            type="button"
+            className="round"
+            onClick={() => setPaused((p) => !p)}
+            disabled={slide.ms === 0}
+            aria-label={paused ? "Oynat" : "Durdur"}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              {paused ? <path className="solid" d="M8 5.5v13l10.5-6.5z" /> : <path d="M9 6v12M15 6v12" />}
+            </svg>
           </button>
         </div>
         <div className="story-stage" onPointerDown={onDown} onPointerUp={onUp} aria-live="polite">
