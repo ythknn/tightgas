@@ -8,6 +8,8 @@ import { demoWallet, injectedWallet, requestFaucet, type Wallet } from "./lib/wa
 import { Limits } from "./components/Limits";
 import { Receipt } from "./components/Receipt";
 import { GasAudit } from "./components/GasAudit";
+import { HowItWorks } from "./components/HowItWorks";
+import { Story } from "./components/Story";
 import { Vault } from "./components/Vault";
 
 function message(e: unknown): string {
@@ -15,6 +17,8 @@ function message(e: unknown): string {
   if (e instanceof Error) return e.message;
   return String(e);
 }
+
+const STORY_SEEN = "tightgas.storySeen";
 
 export function App() {
   const [wallet, setWallet] = useState<Wallet>(() => demoWallet());
@@ -25,6 +29,16 @@ export function App() {
   const [error, setError] = useState<string>();
   const [refreshKey, setRefreshKey] = useState(0);
   const [sample, setSample] = useState<Sample>();
+  const [story, setStory] = useState(() => localStorage.getItem(STORY_SEEN) !== "1");
+
+  const closeStory = () => {
+    localStorage.setItem(STORY_SEEN, "1");
+    setStory(false);
+  };
+  const tryIt = () => {
+    closeStory();
+    requestAnimationFrame(() => document.getElementById("limits-title")?.scrollIntoView());
+  };
 
   const loadBalance = useCallback(() => {
     testnet.getBalance({ address: wallet.address }).then(setBalance, () => undefined);
@@ -82,10 +96,14 @@ export function App() {
       <header className="bar">
         <span className="wordmark">TightGas</span>
         <nav className="jump" aria-label="Bölümler">
+          <a href="#how-title">Nasıl çalışır</a>
           <a href="#limits-title">Gönder</a>
           <a href="#audit-title">Gaz fişi</a>
           <a href="#vault-title">Kasa</a>
         </nav>
+        <button type="button" className="chip story-open" onClick={() => setStory(true)}>
+          Neden TightGas?
+        </button>
         <div className="wallet">
           <span className="net">Monad testnet</span>
           <span className="who" title={wallet.address}>
@@ -126,6 +144,8 @@ export function App() {
           )}
         </section>
 
+        <HowItWorks onStory={() => setStory(true)} />
+
         {empty && (
           <p className="notice">
             Bu cüzdanda MON yok. Göndermek için önce “1 MON al” ile testnet MON’u iste.
@@ -151,6 +171,8 @@ export function App() {
 
         <Vault wallet={wallet} refreshKey={refreshKey} onChanged={loadBalance} />
       </main>
+
+      {story && <Story sample={sample} onClose={closeStory} onTry={tryIt} />}
     </>
   );
 }
