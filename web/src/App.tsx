@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { BaseError } from "viem";
 import { testnet } from "./lib/chain";
-import { mon, short } from "./lib/format";
+import { mon, pct, short } from "./lib/format";
 import { send, type Kind, type Sent } from "./lib/guard";
+import type { Sample } from "./lib/waste";
 import { demoWallet, injectedWallet, requestFaucet, type Wallet } from "./lib/wallet";
 import { Pump } from "./components/Pump";
 import { Receipt } from "./components/Receipt";
@@ -23,6 +24,7 @@ export function App() {
   const [receipts, setReceipts] = useState<Sent[]>([]);
   const [error, setError] = useState<string>();
   const [refreshKey, setRefreshKey] = useState(0);
+  const [sample, setSample] = useState<Sample>();
 
   const loadBalance = useCallback(() => {
     testnet.getBalance({ address: wallet.address }).then(setBalance, () => undefined);
@@ -79,6 +81,11 @@ export function App() {
     <>
       <header className="bar">
         <span className="wordmark">TightGas</span>
+        <nav className="jump" aria-label="Bölümler">
+          <a href="#pump-title">Pompa</a>
+          <a href="#audit-title">Gaz fişi</a>
+          <a href="#vault-title">Kasa</a>
+        </nav>
         <div className="wallet">
           <span className="net">Monad testnet</span>
           <span className="who" title={wallet.address}>
@@ -110,6 +117,13 @@ export function App() {
             şişirir ve fazlasını sen ödersin. TightGas limiti ihtiyaca göre sıkı tutar. Gaz yine de yetmezse
             ücretini aynı işlemde kasadan geri öder.
           </p>
+          {sample && sample.limitGas > 0n && (
+            <p className="live">
+              Ana ağda şu an: son {sample.items.length} kontrat çağrısı, kesilen gazın{" "}
+              {pct((sample.wastedGas * 10_000n) / sample.limitGas)} kadarını hiç kullanmadı ve{" "}
+              {mon(sample.wasted, 4)} MON boşa gitti. <a href="#audit-title">Fişlerine bak</a>
+            </p>
+          )}
         </section>
 
         {empty && (
@@ -133,7 +147,7 @@ export function App() {
           )}
         </section>
 
-        <GasAudit />
+        <GasAudit onSample={setSample} />
 
         <Vault wallet={wallet} refreshKey={refreshKey} onChanged={loadBalance} />
       </main>

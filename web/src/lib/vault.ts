@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Address, Hex } from "viem";
+import { BaseError, type Address, type Hex } from "viem";
 import { monadTestnet } from "viem/chains";
 import { testnet } from "./chain";
 import type { Wallet } from "./wallet";
@@ -133,7 +133,7 @@ export function useLedger(premiumPerGas: bigint | undefined) {
         }
         setError(undefined);
       } catch (e) {
-        if (live) setError(e instanceof Error ? e.message : String(e));
+        if (live) setError(e instanceof BaseError ? e.shortMessage : e instanceof Error ? e.message : String(e));
       }
       if (live) timer = setTimeout(tick, 3000);
     };

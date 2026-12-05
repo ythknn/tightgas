@@ -18,6 +18,14 @@ Each call pays a small premium (2 gwei per gas, about 2% of the fee); LPs who fu
   - `script/onchain_check.py`: sends real direct / guarded / out-of-gas transactions and compares fees
   - `deployments/10143.json`: testnet addresses
   - `MEASUREMENTS.md`: results
+- `web/`: the dApp (Vite, React, viem), in Turkish
+  - Pump: the same mint sent with a wallet-style 1.25× limit and through the guard, side by side, with a
+    printed receipt for each; a third button underfunds the call on purpose to show the refund
+  - Gas receipt: re-estimates the latest mainnet contract calls on their parent block's state and shows how
+    much of the charged limit went unused; paste any mainnet hash or explorer link for its own receipt
+  - Vault: deposit and redeem MON, live ledger of premiums, refunds, deposits and withdrawals
+  - Demo wallet: a throwaway key in the browser's localStorage, funded from the devnads faucet; any
+    injected wallet works too
 
 ## Run
 
@@ -31,6 +39,14 @@ Measure on Monad testnet, nothing deployed:
 ```bash
 cd contracts
 python3 script/measure_override.py
+```
+
+Web app (reads `contracts/deployments/10143.json` and the Foundry ABIs through `pnpm abi`):
+
+```bash
+cd web
+pnpm install
+pnpm dev
 ```
 
 Deploy to Monad testnet (chain 10143). Put a throwaway key in `.env` (see `.env.example`):

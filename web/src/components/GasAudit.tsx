@@ -80,7 +80,7 @@ function AuditReceipt({ w }: { w: Waste }) {
   );
 }
 
-export function GasAudit() {
+export function GasAudit({ onSample }: { onSample?: (s: Sample) => void }) {
   const [sample, setSample] = useState<Sample>();
   const [progress, setProgress] = useState<[number, number]>();
   const [sampleError, setSampleError] = useState<string>();
@@ -96,20 +96,27 @@ export function GasAudit() {
       const { premiumPerGas } = await guardConfig();
       const s = await sampleRecent(SAMPLE_SIZE, premiumPerGas, (done, total) => setProgress([done, total]));
       setSample(s);
+      onSample?.(s);
     } catch (e) {
       setSampleError(message(e));
     } finally {
       setProgress(undefined);
     }
-  }, []);
+  }, [onSample]);
 
   // Once per page load: development mode runs effects twice, and each run is ~50 mainnet requests.
   const started = useRef(false);
+  const slot = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     runSample();
   }, [runSample]);
+
+  // On narrow screens the receipt prints below the list; bring it into view.
+  useEffect(() => {
+    if (selected) slot.current?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
 
   async function onLookup(e: FormEvent) {
     e.preventDefault();
@@ -230,7 +237,7 @@ export function GasAudit() {
         )}
       </div>
 
-      <div className="audit-slot" aria-live="polite">
+      <div className="audit-slot" aria-live="polite" ref={slot}>
         {selected ? (
           <AuditReceipt key={selected.hash} w={selected} />
         ) : (

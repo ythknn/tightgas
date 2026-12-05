@@ -35,7 +35,11 @@ function throttledFetch(concurrent: number, spacingMs: number): typeof fetch {
     });
 }
 
-export const testnet = createPublicClient({ chain: monadTestnet, transport: http() });
+/** The page polls testnet from several places at once (pump quotes, vault, ledger, balance). */
+export const testnet = createPublicClient({
+  chain: monadTestnet,
+  transport: http(undefined, { fetchFn: throttledFetch(4, 60), retryCount: 4, retryDelay: 600 }),
+});
 /** Mainnet is only read, in bursts, by the gas receipt; the public RPC answers 429 when pushed. */
 export const mainnet = createPublicClient({
   chain: monad,

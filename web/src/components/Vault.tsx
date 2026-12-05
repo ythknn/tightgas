@@ -83,8 +83,8 @@ export function Vault({ wallet, refreshKey, onChanged }: Props) {
             <dd>{state ? `${mon(state.sharePrice, 6)} MON` : "…"}</dd>
           </div>
           <div>
-            <dt>Prim</dt>
-            <dd>{state ? `gaz başına ${Number(state.premiumPerGas) / 1e9} gwei` : "…"}</dd>
+            <dt>Prim, gaz başına</dt>
+            <dd>{state ? `${Number(state.premiumPerGas) / 1e9} gwei` : "…"}</dd>
           </div>
           <div>
             <dt>Senin payın</dt>
@@ -126,7 +126,7 @@ export function Vault({ wallet, refreshKey, onChanged }: Props) {
       <div className="ledger">
         <h3>Kasa defteri</h3>
         <p className="ledger-sub">Son dakikalar, yeni bloklar geldikçe yazılır.</p>
-        {ledgerError && <p className="ledger-sub">Defter okunamadı: {ledgerError}</p>}
+        {ledgerError && <p className="ledger-sub" title={ledgerError}>Defter şu an okunamıyor, birkaç saniyede bir yeniden deneniyor.</p>}
         {entries.length === 0 ? (
           <p className="ledger-empty">Henüz kayıt yok. Kaskolu bir işlem gönderince primi buraya düşer.</p>
         ) : (
