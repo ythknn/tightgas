@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Layers for the demo video, rendered to PNG by video/render.mjs. Pick one with the hash: #card, #qr or #badge. -->
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=Martian+Mono:wdth,wght@75..112.5,300..700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --violet: #5b3fd9;
+        --ink: #1a1530;
+        --paper: #f7f8fb;
+        --lime: #d4f56c;
+      }
+      * {
+        margin: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        background: transparent;
+        font-family: "Archivo", system-ui, sans-serif;
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+      }
+      section {
+        display: none;
+      }
+      body[data-layer="card"] #card,
+      body[data-layer="qr"] #qr {
+        display: block;
+      }
+      body[data-layer="badge"] #badge {
+        display: flex;
+      }
+
+      /* The end card: lime like the result screen in the app, text on the left, the QR on the right. */
+      #card {
+        position: absolute;
+        inset: 0;
+        background: var(--lime);
+      }
+      .word {
+        position: absolute;
+        left: 150px;
+        top: 112px;
+        font-weight: 850;
+        font-variation-settings: "wdth" 112;
+        font-size: 44px;
+        letter-spacing: -0.01em;
+      }
+      .head {
+        position: absolute;
+        left: 144px;
+        top: 236px;
+        width: 1000px;
+        font-weight: 900;
+        font-variation-settings: "wdth" 125;
+        font-size: 150px;
+        line-height: 0.92;
+        letter-spacing: -0.035em;
+      }
+      .ask {
+        position: absolute;
+        left: 150px;
+        top: 708px;
+        font-weight: 600;
+        font-size: 52px;
+        letter-spacing: -0.01em;
+      }
+      .url {
+        position: absolute;
+        left: 150px;
+        top: 800px;
+        font-family: "Martian Mono", ui-monospace, monospace;
+        font-variation-settings: "wdth" 87.5;
+        font-weight: 600;
+        font-size: 44px;
+        padding: 10px 22px 12px;
+        margin-left: -22px;
+        background: var(--ink);
+        color: var(--lime);
+        border-radius: 14px;
+      }
+      .foot {
+        position: absolute;
+        left: 150px;
+        bottom: 104px;
+        font-size: 30px;
+        font-weight: 500;
+        opacity: 0.72;
+      }
+
+      /* The code on its own layer, so the edit can pop it in after the card lands. */
+      #qr {
+        position: absolute;
+        left: 1214px;
+        top: 216px;
+        width: 560px;
+        height: 560px;
+        padding: 40px;
+        background: var(--paper);
+        border-radius: 36px;
+        box-shadow: 0 24px 0 -8px rgba(26, 21, 48, 0.9);
+      }
+      #qr img {
+        display: block;
+        width: 480px;
+        height: 480px;
+        image-rendering: pixelated;
+      }
+      .qr-note {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 600px;
+        text-align: center;
+        font-weight: 700;
+        font-size: 30px;
+      }
+
+      /* A corner badge for the live part: these sends are real. */
+      #badge {
+        position: absolute;
+        display: none;
+        left: 56px;
+        top: 48px;
+        align-items: center;
+        gap: 16px;
+        padding: 16px 28px 18px 22px;
+        background: rgba(26, 21, 48, 0.92);
+        color: var(--paper);
+        border-radius: 999px;
+        font-weight: 650;
+        font-size: 32px;
+        width: max-content;
+      }
+      #badge i {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--lime);
+        box-shadow: 0 0 0 6px rgba(212, 245, 108, 0.28);
+      }
+    </style>
+  </head>
+  <body>
+    <section id="card">
+      <p class="word">TightGas</p>
+      <p class="head">Gaz ücretine kasko.</p>
+      <p class="ask">Telefonunla okut, hemen dene.</p>
+      <p class="url">tightgas.vercel.app</p>
+      <p class="foot">Kontratlar Monad testnet’te canlı. Kod açık: github.com/ythknn/tightgas</p>
+    </section>
+    <section id="qr">
+      <img alt="" />
+      <p class="qr-note">Kamerayı tut, siteye git</p>
+    </section>
+    <section id="badge"><i></i>Gerçek işlemler, Monad testnet’te</section>
+    <script>
+      document.body.dataset.layer = location.hash.slice(1) || "card";
+    </script>
+  </body>
+</html>
