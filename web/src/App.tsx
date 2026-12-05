@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { testnet } from "./lib/chain";
 import { errorMessage, mon, pct, short } from "./lib/format";
-import { send, type Kind, type Sent } from "./lib/guard";
+import { send, type Sent } from "./lib/guard";
 import type { Sample } from "./lib/waste";
 import { demoWallet, injectedWallet, requestFaucet, type Wallet } from "./lib/wallet";
 import { Limits } from "./components/Limits";
 import { Receipt } from "./components/Receipt";
+import { SendResult, type Sending } from "./components/SendResult";
 import { GasAudit } from "./components/GasAudit";
 import { HowItWorks } from "./components/HowItWorks";
 import { Story } from "./components/Story";
@@ -16,10 +17,11 @@ const STORY_SEEN = "tightgas.storySeen";
 export function App() {
   const [wallet, setWallet] = useState<Wallet>(() => demoWallet());
   const [balance, setBalance] = useState<bigint>();
-  const [busy, setBusy] = useState<Kind | null>(null);
+  const [sending, setSending] = useState<Sending>();
   const [funding, setFunding] = useState(false);
   const [receipts, setReceipts] = useState<Sent[]>([]);
   const [error, setError] = useState<string>();
+  const [sendError, setSendError] = useState<string>();
   const [refreshKey, setRefreshKey] = useState(0);
   const [sample, setSample] = useState<Sample>();
   const [story, setStory] = useState(() => localStorage.getItem(STORY_SEEN) !== "1");
@@ -67,16 +69,16 @@ export function App() {
     }
   }
 
-  async function onSend(kind: Kind, n: number) {
-    setError(undefined);
-    setBusy(kind);
+  async function onSend(kind: Sending["kind"], n: number) {
+    setSendError(undefined);
+    setSending({ kind, n, stage: "quote" });
     try {
-      const r = await send(wallet, kind, n);
+      const r = await send(wallet, kind, n, (stage, hash) => setSending({ kind, n, stage, hash }));
       setReceipts((list) => [r, ...list]);
     } catch (e) {
-      setError(errorMessage(e));
+      setSendError(errorMessage(e));
     } finally {
-      setBusy(null);
+      setSending(undefined);
       loadBalance();
       setRefreshKey((k) => k + 1);
     }
@@ -150,13 +152,20 @@ export function App() {
           </p>
         )}
 
-        <Limits wallet={wallet} busy={busy} refreshKey={refreshKey} onSend={onSend} />
+        <Limits wallet={wallet} busy={sending?.kind ?? null} refreshKey={refreshKey} onSend={onSend}>
+          <SendResult sending={sending} last={receipts[0]} error={sendError} sent={receipts} />
+        </Limits>
 
-        <section className="receipts" aria-label="Fişler">
+        <section className="receipts" aria-labelledby="receipts-title">
+          <h2 id="receipts-title">Fişlerin</h2>
           {receipts.length === 0 ? (
-            <p className="empty">Gönderdiğin her işlemin fişi burada basılır.</p>
+            <p className="empty">Gönderdiğin her işlemin fişi burada basılır, en yenisi başta.</p>
           ) : (
-            receipts.map((r) => <Receipt key={r.hash} r={r} />)
+            <div className="receipt-row">
+              {receipts.map((r) => (
+                <Receipt key={r.hash} r={r} />
+              ))}
+            </div>
           )}
         </section>
 

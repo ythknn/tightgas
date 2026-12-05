@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { quote, type Kind, type Quote } from "../lib/guard";
 import { gas, mon, pct } from "../lib/format";
 import type { Wallet } from "../lib/wallet";
@@ -11,6 +11,8 @@ type Props = {
   busy: Kind | null;
   refreshKey: number;
   onSend: (kind: Kind, n: number) => void;
+  /** The result of the last send, shown right under the buttons. */
+  children?: ReactNode;
 };
 
 /**
@@ -27,7 +29,7 @@ function LimitBar({ need, limit, scale, extra }: { need: bigint; limit: bigint; 
   );
 }
 
-export function Limits({ wallet, busy, refreshKey, onSend }: Props) {
+export function Limits({ wallet, busy, refreshKey, onSend, children }: Props) {
   const [n, setN] = useState(10);
   const [q, setQ] = useState<Quote>();
   const [error, setError] = useState<string>();
@@ -125,6 +127,7 @@ export function Limits({ wallet, busy, refreshKey, onSend }: Props) {
           </button>
         </div>
       </div>
+      {children}
     </section>
   );
 }

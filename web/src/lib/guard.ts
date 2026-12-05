@@ -148,12 +148,18 @@ export type Sent = {
   total: bigint;
   /** What the same mint costs with a typical wallet limit, at this transaction's price. */
   normalFee: bigint;
+  /** Gas the mint needs on its own, measured right before sending. */
+  need: bigint;
   outcome: "Passed" | "Reverted" | "Refunded" | "Direct" | "Failed";
 };
+
+/** Where a send is: measuring gas, waiting for the wallet to sign, waiting for the block. */
+export type Stage = "quote" | "sign" | "wait";
 
 async function sendAndWait(
   wallet: Wallet,
   tx: { to: Address; data: Hex; gas: bigint; value?: bigint; accessList?: AccessList },
+  onStage: (stage: Stage, hash?: Hex) => void,
 ) {
   const [block, balance] = await Promise.all([testnet.getBlock(), testnet.getBalance({ address: wallet.address })]);
   const base = block.baseFeePerGas ?? 100_000_000_000n;
@@ -167,6 +173,7 @@ async function sendAndWait(
         `Üstteki “1 MON al” ile test MON'u iste.`,
     );
   }
+  onStage("sign");
   const hash = await wallet.client.sendTransaction({
     account: wallet.client.account ?? wallet.address,
     chain: monadTestnet,
@@ -178,11 +185,18 @@ async function sendAndWait(
     maxFeePerGas,
     maxPriorityFeePerGas: TIP,
   });
+  onStage("wait", hash);
   return { hash, receipt: await testnet.waitForTransactionReceipt({ hash }) };
 }
 
 /** Quote fresh, then send. Each send re-quotes: the previous mint changed the storage it writes to. */
-export async function send(wallet: Wallet, kind: Kind, n: number): Promise<Sent> {
+export async function send(
+  wallet: Wallet,
+  kind: Kind,
+  n: number,
+  onStage: (stage: Stage, hash?: Hex) => void = () => undefined,
+): Promise<Sent> {
+  onStage("quote");
   const q = await quote(n, wallet.address);
   let call: { to: Address; data: Hex; gas: bigint; value?: bigint; accessList?: AccessList };
   if (kind === "normal") {
@@ -196,7 +210,7 @@ export async function send(wallet: Wallet, kind: Kind, n: number): Promise<Sent>
     const gas = wallet.kind === "demo" ? g.gas : g.gas + (q.guardedNoAccessList - q.guarded.gas);
     call = { to: deployment.guard, data: g.data, gas, value: g.premium, accessList: q.accessList };
   }
-  const { hash, receipt } = await sendAndWait(wallet, call);
+  const { hash, receipt } = await sendAndWait(wallet, call, onStage);
   const events = parseEventLogs({ abi: tightGuardAbi, logs: receipt.logs });
   const refunded = events.find((e) => e.eventName === "Refunded");
   const refund = refunded && "refund" in refunded.args ? refunded.args.refund : 0n;
@@ -216,6 +230,7 @@ export async function send(wallet: Wallet, kind: Kind, n: number): Promise<Sent>
     refund,
     total: fee + premium - refund,
     normalFee: q.normalLimit * price,
+    need: q.need,
     outcome: receipt.status !== "success" ? "Failed" : ((guardEvent?.eventName as Sent["outcome"]) ?? "Direct"),
   };
 }
