@@ -13,14 +13,15 @@ contract Reverter {
 
 /// Calls the guard twice inside one transaction.
 contract DoubleCaller {
-    function run(TightGuard guard, address target, bytes calldata data) external {
-        guard.execute(target, data, 200_000);
-        guard.execute(target, data, 200_000);
+    function run(TightGuard guard, address target, bytes calldata data) external payable {
+        uint256 premium = msg.value / 2;
+        guard.execute{value: premium}(target, data, 200_000);
+        guard.execute{value: premium}(target, data, 200_000);
     }
 }
 
-/// @notice Correctness of the guard, plus a local (Ethereum gas schedule) estimate of its overhead.
-///         The Monad numbers come from the testnet measurement script, not from here.
+/// @notice Correctness of the guard and its vault, plus a local (Ethereum gas schedule) estimate of the
+///         guard's overhead. The Monad numbers come from script/measure_override.py, not from here.
 contract TightGuardTest is Test {
     TightGuard internal guard;
     GasHeavy internal heavy;
@@ -29,21 +30,26 @@ contract TightGuardTest is Test {
 
     uint256 internal constant PAYOUT_GAS = 11_000;
     uint256 internal constant FIXED_GAS = 36_000;
+    uint256 internal constant PREMIUM = 2 gwei;
+
+    address internal alice = makeAddr("alice");
+    address internal bob = makeAddr("bob");
 
     receive() external payable {}
 
     function setUp() public {
         heavy = new GasHeavy();
         reverter = new Reverter();
-        guard = _newGuard(PAYOUT_GAS);
+        guard = _newGuard(PAYOUT_GAS, PREMIUM);
         vm.fee(50 gwei);
         vm.txGasPrice(51 gwei);
     }
 
-    function _newGuard(uint256 payoutGas) internal returns (TightGuard g) {
-        g = new TightGuard{value: 100 ether}(payoutGas, FIXED_GAS);
+    function _newGuard(uint256 payoutGas, uint256 premiumPerGas) internal returns (TightGuard g) {
+        g = new TightGuard(payoutGas, FIXED_GAS, premiumPerGas);
         g.setCovered(address(heavy), GasHeavy.mint.selector, true);
         g.setCovered(address(reverter), Reverter.boom.selector, true);
+        g.deposit{value: 100 ether}();
     }
 
     function _fresh() internal returns (address) {
@@ -56,61 +62,162 @@ contract TightGuardTest is Test {
         vm.cool(address(heavy));
     }
 
-    // ---------------------------------------------------------------- correctness
+    function _mint(uint256 n) internal returns (bytes memory) {
+        return abi.encodeCall(GasHeavy.mint, (_fresh(), n));
+    }
+
+    // ---------------------------------------------------------------- guard
 
     function test_successPassesThrough() public {
         address to = _fresh();
-        bool ok = guard.execute(address(heavy), abi.encodeCall(GasHeavy.mint, (to, 3)), 500_000);
+        uint256 innerGas = 500_000;
+        bool ok = guard.execute{value: innerGas * PREMIUM}(
+            address(heavy), abi.encodeCall(GasHeavy.mint, (to, 3)), innerGas
+        );
         assertTrue(ok);
         assertEq(heavy.count(to), 3);
     }
 
     function test_outOfGasRefundsFee() public {
         uint256 innerGas = 30_000; // far too little for 20 fresh slots
+        uint256 premium = innerGas * PREMIUM;
         uint256 balanceBefore = address(this).balance;
-        bool ok = guard.execute(address(heavy), abi.encodeCall(GasHeavy.mint, (_fresh(), 20)), innerGas);
+        bool ok = guard.execute{value: premium}(address(heavy), _mint(20), innerGas);
         assertFalse(ok);
-        assertEq(address(this).balance - balanceBefore, (innerGas + FIXED_GAS) * 51 gwei);
+        assertEq(address(this).balance + premium - balanceBefore, (innerGas + FIXED_GAS) * 51 gwei);
     }
 
     function test_normalRevertIsNotRefunded() public {
+        uint256 innerGas = 200_000;
+        uint256 premium = innerGas * PREMIUM;
         uint256 balanceBefore = address(this).balance;
-        bool ok = guard.execute(address(reverter), abi.encodeCall(Reverter.boom, ()), 200_000);
+        bool ok = guard.execute{value: premium}(address(reverter), abi.encodeCall(Reverter.boom, ()), innerGas);
         assertFalse(ok);
-        assertEq(address(this).balance, balanceBefore);
+        assertEq(balanceBefore - address(this).balance, premium);
     }
 
     function test_refundTipIsCapped() public {
         vm.txGasPrice(500 gwei);
         uint256 innerGas = 30_000;
+        uint256 premium = innerGas * PREMIUM;
         uint256 balanceBefore = address(this).balance;
-        guard.execute(address(heavy), abi.encodeCall(GasHeavy.mint, (_fresh(), 20)), innerGas);
-        assertEq(address(this).balance - balanceBefore, (innerGas + FIXED_GAS) * (50 gwei + guard.MAX_TIP()));
+        guard.execute{value: premium}(address(heavy), _mint(20), innerGas);
+        assertEq(
+            address(this).balance + premium - balanceBefore, (innerGas + FIXED_GAS) * (50 gwei + guard.MAX_TIP())
+        );
+    }
+
+    function test_premiumTooLowIsRejected() public {
+        uint256 innerGas = 100_000;
+        vm.expectRevert(TightGuard.PremiumTooLow.selector);
+        guard.execute{value: innerGas * PREMIUM - 1}(address(heavy), _mint(1), innerGas);
     }
 
     function test_secondCallInSameTxIsRejected() public {
         DoubleCaller caller = new DoubleCaller();
         vm.expectRevert(TightGuard.OncePerTx.selector);
-        caller.run(guard, address(heavy), abi.encodeCall(GasHeavy.mint, (_fresh(), 1)));
+        caller.run{value: 2 * 200_000 * PREMIUM}(guard, address(heavy), _mint(1));
     }
 
     function test_unknownTargetIsRejected() public {
         vm.expectRevert(TightGuard.NotCovered.selector);
-        guard.execute(address(0xBEEF), abi.encodeCall(GasHeavy.mint, (_fresh(), 1)), 100_000);
+        guard.execute{value: 100_000 * PREMIUM}(address(0xBEEF), _mint(1), 100_000);
+    }
+
+    function test_coveredSlotMatchesStorage() public view {
+        bytes32 slot = guard.coveredSlot(address(heavy), GasHeavy.mint.selector);
+        assertEq(uint256(vm.load(address(guard), slot)), 1);
+        bytes32 other = guard.coveredSlot(address(heavy), bytes4(0xdeadbeef));
+        assertEq(uint256(vm.load(address(guard), other)), 0);
+    }
+
+    // ---------------------------------------------------------------- vault
+
+    function test_depositAndRedeemRoundTrip() public {
+        vm.deal(alice, 5 ether);
+        vm.prank(alice);
+        uint256 shares = guard.deposit{value: 5 ether}();
+        assertApproxEqAbs(guard.convertToAssets(shares), 5 ether, 1);
+
+        vm.prank(alice);
+        uint256 assets = guard.redeem(shares);
+        assertApproxEqAbs(assets, 5 ether, 1);
+        assertEq(alice.balance, assets);
+        assertEq(guard.balanceOf(alice), 0);
+    }
+
+    function test_premiumsAccrueToLPs() public {
+        vm.deal(alice, 10 ether);
+        vm.prank(alice);
+        uint256 shares = guard.deposit{value: 10 ether}();
+
+        uint256 premiums;
+        for (uint256 i; i < 5; ++i) {
+            uint256 innerGas = 300_000;
+            premiums += innerGas * PREMIUM;
+            guard.execute{value: innerGas * PREMIUM}(address(heavy), _mint(3), innerGas);
+        }
+        // Alice holds 10 / 110 of the vault, so she gets that share of the premiums.
+        uint256 expected = 10 ether + premiums * 10 / 110;
+        assertApproxEqAbs(guard.convertToAssets(shares), expected, 1e3);
+        assertGt(guard.convertToAssets(shares), 10 ether);
+    }
+
+    function test_refundsComeOutOfLPAssets() public {
+        uint256 assetsBefore = guard.totalAssets();
+        uint256 innerGas = 30_000;
+        uint256 premium = innerGas * PREMIUM;
+        guard.execute{value: premium}(address(heavy), _mint(20), innerGas);
+        uint256 refund = (innerGas + FIXED_GAS) * 51 gwei;
+        assertEq(assetsBefore + premium - refund, guard.totalAssets());
+    }
+
+    function test_refundIsCappedByVault() public {
+        TightGuard tiny = new TightGuard(PAYOUT_GAS, FIXED_GAS, 0);
+        tiny.setCovered(address(heavy), GasHeavy.mint.selector, true);
+        tiny.deposit{value: 1 gwei}();
+        tiny.execute(address(heavy), _mint(20), 30_000);
+        assertEq(tiny.totalAssets(), 0);
+    }
+
+    /// First-depositor attack: deposit 1 wei, donate a lot, hope the next depositor rounds to 0 shares.
+    function test_inflationAttackDoesNotPay() public {
+        TightGuard fresh = new TightGuard(PAYOUT_GAS, FIXED_GAS, 0);
+        vm.deal(alice, 10 ether + 1);
+        vm.deal(bob, 1 ether);
+
+        vm.startPrank(alice);
+        uint256 aliceShares = fresh.deposit{value: 1}();
+        (bool sent,) = address(fresh).call{value: 10 ether}("");
+        assertTrue(sent);
+        vm.stopPrank();
+
+        vm.prank(bob);
+        uint256 bobShares = fresh.deposit{value: 1 ether}();
+        assertGt(bobShares, 0);
+        assertGe(fresh.convertToAssets(bobShares), 0.99 ether);
+        // The attacker cannot get the donation back.
+        assertLt(fresh.convertToAssets(aliceShares), 10 ether);
+    }
+
+    function test_onlyOwnerSetsCoverage() public {
+        vm.prank(alice);
+        vm.expectRevert(TightGuard.NotOwner.selector);
+        guard.setCovered(address(heavy), bytes4(0x12345678), true);
     }
 
     // ---------------------------------------------------------------- measurement (local schedule)
+    // A guard with no premium, so msg.value does not change the call's gas accounting.
 
     function _directOk(uint256 n, uint256 g) internal returns (bool ok) {
         _cool(guard);
-        (ok,) = address(heavy).call{gas: g}(abi.encodeCall(GasHeavy.mint, (_fresh(), n)));
+        (ok,) = address(heavy).call{gas: g}(_mint(n));
     }
 
     function _guardedOk(TightGuard g, uint256 n, uint256 innerGas, uint256 gasLimit) internal returns (bool ok) {
         _cool(g);
-        bytes memory inner = abi.encodeCall(GasHeavy.mint, (_fresh(), n));
         (bool callOk, bytes memory ret) =
-            address(g).call{gas: gasLimit}(abi.encodeCall(TightGuard.execute, (address(heavy), inner, innerGas)));
+            address(g).call{gas: gasLimit}(abi.encodeCall(TightGuard.execute, (address(heavy), _mint(n), innerGas)));
         ok = callOk && abi.decode(ret, (bool));
     }
 
@@ -124,42 +231,41 @@ contract TightGuardTest is Test {
         }
     }
 
-    function _minGuarded(uint256 n, uint256 innerGas) internal returns (uint256 lo) {
+    function _minGuarded(TightGuard g, uint256 n, uint256 innerGas) internal returns (uint256 lo) {
         lo = 1;
         uint256 hi = 30_000_000;
         while (lo < hi) {
             uint256 mid = (lo + hi) / 2;
-            if (_guardedOk(guard, n, innerGas, mid)) hi = mid;
+            if (_guardedOk(g, n, innerGas, mid)) hi = mid;
             else lo = mid + 1;
         }
     }
 
     /// Gas the call frame needs with and without the guard, for growing workloads.
     function test_logOverheadByWorkload() public {
+        TightGuard g = _newGuard(PAYOUT_GAS, 0);
         uint256[5] memory ns = [uint256(1), 3, 10, 30, 100];
         for (uint256 i; i < ns.length; ++i) {
             uint256 need = _minDirect(ns[i]);
-            uint256 guarded = _minGuarded(ns[i], need);
+            uint256 guarded = _minGuarded(g, ns[i], need);
             console.log("n=%d  direct need=%d  guarded need=%d", ns[i], need, guarded);
-            console.log("      overhead=%d (of which EIP-150 1/63 = %d)", guarded - need, need / 63);
+            console.log("      overhead=%d", guarded - need);
         }
     }
 
     function _oogCall(TightGuard g, uint256 innerGas, uint256 gasLimit) internal returns (bool ok, bytes memory ret) {
         _cool(g);
-        (ok, ret) = address(g).call{gas: gasLimit}(
-            abi.encodeCall(TightGuard.execute, (address(heavy), abi.encodeCall(GasHeavy.mint, (_fresh(), 20)), innerGas))
-        );
+        (ok, ret) = address(g).call{gas: gasLimit}(abi.encodeCall(TightGuard.execute, (address(heavy), _mint(20), innerGas)));
     }
 
     /// The reserve is right when every gas limit that passes the GasTooLow check also completes the
     /// refund. Too small a reserve lets a call pass the check and then run out of gas in the refund
     /// path, which reverts the whole transaction: the user pays and gets nothing back.
     function test_logPayoutReserve() public {
-        uint256[8] memory reserves = [uint256(12_000), 12_500, 13_000, 13_500, 14_000, 14_500, 15_000, 20_000];
+        uint256[8] memory reserves = [uint256(8_000), 9_000, 10_000, 11_000, 12_000, 12_500, 13_000, 15_000];
         uint256 innerGas = 30_000;
         for (uint256 i; i < reserves.length; ++i) {
-            TightGuard g = _newGuard(reserves[i]);
+            TightGuard g = _newGuard(reserves[i], 0);
             // Lowest gas limit that gets past the GasTooLow check.
             uint256 lo = 1;
             uint256 hi = 5_000_000;

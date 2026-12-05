@@ -48,7 +48,16 @@ def rpc(method: str, params: list):
 
 
 HEAVY_CODE, GUARD_CODE = runtime_code()
-COVERED_SLOT = sh("cast", "index", "bytes4", MINT, sh("cast", "index", "address", HEAVY, "0"))
+
+
+def guard_view(sig: str, *args: str) -> str:
+    """Read a pure/immutable value from the guard's code, before any storage is overridden."""
+    data = sh("cast", "calldata", sig, *args)
+    return rpc("eth_call", [{"to": GUARD, "data": data}, "latest", {GUARD: {"code": GUARD_CODE}}])["result"]
+
+
+COVERED_SLOT = guard_view("coveredSlot(address,bytes4)", HEAVY, MINT)
+PREMIUM = int(guard_view("premiumPerGas()"), 16)
 OVERRIDES = {
     HEAVY: {"code": HEAVY_CODE},
     GUARD: {"code": GUARD_CODE, "balance": hex(10 * 10**18), "stateDiff": {COVERED_SLOT: "0x" + "00" * 31 + "01"}},
@@ -57,10 +66,10 @@ OVERRIDES = {
 ACCESS_LIST = [{"address": HEAVY, "storageKeys": []}, {"address": GUARD, "storageKeys": [COVERED_SLOT]}]
 
 
-def call(to: str, data: str, gas: int, access_list=None) -> dict:
+def call(to: str, data: str, gas: int, access_list=None, value: int = 0) -> dict:
     # EIP-1559 fields, not gasPrice: with gasPrice the RPC treats the call as a legacy transaction
     # and silently drops the access list.
-    tx = {"from": USER, "to": to, "data": data, "gas": hex(gas),
+    tx = {"from": USER, "to": to, "data": data, "gas": hex(gas), "value": hex(value),
           "maxFeePerGas": hex(GAS_PRICE), "maxPriorityFeePerGas": hex(2 * 10**9)}
     if access_list:
         tx["accessList"] = access_list
@@ -102,17 +111,19 @@ def main() -> None:
     if not returns_true(probe):
         sys.exit(f"state override not honoured: {probe}")
     payout = int(rpc("eth_call", [{"to": GUARD, "data": sh("cast", "sig", "payoutGas()")}, "latest", OVERRIDES])["result"], 16)
-    print(f"Monad testnet, state overrides, payoutGas={payout}")
+    print(f"Monad testnet, state overrides, payoutGas={payout}, premium={PREMIUM / 1e9:g} gwei per inner gas")
     print(f"{'n':>4} {'direct':>9} {'inner':>9} {'guarded':>9} {'overhead':>9} {'guarded_al':>10} {'overhead_al':>11}")
 
     rows = []
     for n in [int(x) for x in os.environ.get("NS", "1 3 10 30 60").split()]:
         data = mint_data(n)
         direct = search(lambda g: succeeds(call(HEAVY, data, g)), 21_000, 30_000_000)
-        inner = search(lambda g: returns_true(call(GUARD, execute_data(data, g), 30_000_000)), 1_000, 2 * direct)
+        inner = search(lambda g: returns_true(call(GUARD, execute_data(data, g), 30_000_000, value=g * PREMIUM)),
+                       1_000, 2 * direct)
         gdata = execute_data(data, inner)
-        guarded = search(lambda g: returns_true(call(GUARD, gdata, g)), 21_000, 30_000_000)
-        guarded_al = search(lambda g: returns_true(call(GUARD, gdata, g, ACCESS_LIST)), 21_000, 30_000_000)
+        fee = inner * PREMIUM
+        guarded = search(lambda g: returns_true(call(GUARD, gdata, g, value=fee)), 21_000, 30_000_000)
+        guarded_al = search(lambda g: returns_true(call(GUARD, gdata, g, ACCESS_LIST, fee)), 21_000, 30_000_000)
         rows.append({"n": n, "direct": direct, "inner": inner, "guarded": guarded, "guarded_al": guarded_al})
         print(f"{n:>4} {direct:>9} {inner:>9} {guarded:>9} {guarded - direct:>9} {guarded_al:>10} {guarded_al - direct:>11}")
 
@@ -122,15 +133,15 @@ def main() -> None:
     oog = execute_data(mint_data(30), 50_000)
 
     def passes_check(g: int) -> bool:
-        r = call(GUARD, oog, g)
+        r = call(GUARD, oog, g, value=50_000 * PREMIUM)
         if succeeds(r):
             return True
         data = r.get("error", {}).get("data") or ""
         return not data.startswith(gas_too_low) and g > 60_000
 
     threshold = search(passes_check, 21_000, 5_000_000)
-    at_threshold = call(GUARD, oog, threshold)
-    full = search(lambda g: succeeds(call(GUARD, oog, g)), 21_000, 5_000_000)
+    at_threshold = call(GUARD, oog, threshold, value=50_000 * PREMIUM)
+    full = search(lambda g: succeeds(call(GUARD, oog, g, value=50_000 * PREMIUM)), 21_000, 5_000_000)
     print(f"oog path (innerGas=50000): check passes at {threshold}, "
           f"refund completes there: {'yes' if succeeds(at_threshold) else 'NO'}, smallest limit that completes: {full}")
     json.dump({"payoutGas": payout, "rows": rows, "oog": {"threshold": threshold, "complete": full}},

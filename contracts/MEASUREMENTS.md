@@ -12,6 +12,8 @@ storage page 8,100. Settings: `payoutGas = 11,000`. All figures are transaction 
 | 30 |   585,061 |   616,616 | 31,555 |   605,316 | 20,255 |
 | 60 | 1,108,081 | 1,146,077 | 37,996 | 1,134,777 | 26,696 |
 
+- With the vault and premium added the overhead is 20,394 with an access list and 31,694 without
+  (+139 gas for the premium check); the refund still completes at `payoutGas = 11,000`.
 - The overhead is flat: about 9.3k plus `max(payoutGas, innerGas / 63)`, so it only grows above
   ~690k inner gas. With real (non-zero-heavy) addresses, calldata adds roughly 200 to 400 more.
 - An access list (target account + the guard's `covered` slot) cuts about 11.3k. Always send one.
@@ -42,16 +44,19 @@ At n = 30 (585k): 731k vs 605k, 17% cheaper.
 
 ## Real transactions on testnet
 
-Contracts: GasHeavy `0x7DB6232392b815f74344099082E15c1D059C1147`, TightGuard
-`0x16258016f6d98235890e15De64ffdbe4fB1A7db0` (see `deployments/10143.json`). Sent with
-`script/onchain_check.py`, n = 10, 102 gwei.
+Contracts (with vault and premium): GasHeavy `0x8068A38323C31644636f71792dCEafafb48f7299`,
+TightGuard `0x9d9156EC7D3335Dd2838cD623c9C662c2A11eF7B` (see `deployments/10143.json`). Sent with
+`script/onchain_check.py`, n = 10, 102 gwei, premium 2 gwei per inner gas.
 
-| tx | gas limit | receipt gasUsed | fee taken from balance |
-|---|---:|---:|---:|
-| [direct, wallet-style 1.25× limit](https://testnet.monadvision.com/tx/0x42bbf3fac699c570b477ff60eef0b660ee644e2063d6b6fbfd20b0bb71178a47) | 299,280 | 299,280 | 0.030527 MON |
-| [through guard, tight limit + access list](https://testnet.monadvision.com/tx/0x046636c82b5d310097ff53db117633b72c295ccc79286ba047fb2de3c67b3ed9) | 257,418 | 257,418 | 0.026257 MON (14.0% less) |
-| [through guard, innerGas too small (out of gas)](https://testnet.monadvision.com/tx/0xfd78768b24ed01facafe1d946a1dcbf17dc0f1b2385f823a834e85eeab88387c) | 150,484 | 150,484 | 0.015349 paid, 0.000722 MON after refund |
+| tx | gas limit | gas fee | premium | total taken from balance |
+|---|---:|---:|---:|---:|
+| [direct, wallet-style 1.25× limit](https://testnet.monadvision.com/tx/0x159417b0c818634306fff00a98f5ec9ddc952d88f1ad043b070bd63a54379b93) | 299,280 | 0.030527 | – | 0.030527 MON |
+| [through guard, tight limit + access list](https://testnet.monadvision.com/tx/0x73843a8e5d07fe0b09e0c732ee2a1f9e952ac4cf61462d6ef6bfe0a5a06ca746) | 257,395 | 0.026254 | 0.000430 | 0.026684 MON (12.6% less) |
+| [through guard, innerGas too small (out of gas)](https://testnet.monadvision.com/tx/0x53ceedb9158e4b016eb01278a461d1145e7716bb2e9e3767041c77984f68e56c) | 150,624 | 0.015364 | 0.000215 | 0.000951 MON after refund |
 
-- Monad testnet bills `gas_limit × price`: the receipt's gasUsed equals the limit and the balance
-  drops by exactly `limit × price`.
-- On out of gas the guard refunded 95% of the fee in the same transaction.
+- Monad testnet bills `gas_limit × price`: every receipt's gasUsed equals its limit, and the balance
+  drops by exactly `limit × price` (plus the premium, minus any refund).
+- Through the guard the user pays 12.6% less, premium included.
+- On out of gas the vault refunded 94% of what the user paid, in the same transaction.
+- The first spike deploy (no vault) gave 14.0% and 95% on the same workload; the premium accounts for
+  the difference.

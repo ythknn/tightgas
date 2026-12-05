@@ -1,8 +1,14 @@
 {
   "chainId": 10143,
-  "GasHeavy": "0x7DB6232392b815f74344099082E15c1D059C1147",
-  "TightGuard": "0x16258016f6d98235890e15De64ffdbe4fB1A7db0",
+  "GasHeavy": "0x8068A38323C31644636f71792dCEafafb48f7299",
+  "TightGuard": "0x9d9156EC7D3335Dd2838cD623c9C662c2A11eF7B",
   "payoutGas": 11000,
   "fixedGas": 36000,
-  "deployer": "0xCb09f08Ab18646bC934afB5800635E1442fa507e"
+  "premiumPerGas": "2000000000",
+  "deployer": "0xCb09f08Ab18646bC934afB5800635E1442fa507e",
+  "superseded": {
+    "TightGuard": "0x16258016f6d98235890e15De64ffdbe4fB1A7db0",
+    "GasHeavy": "0x7DB6232392b815f74344099082E15c1D059C1147",
+    "note": "first spike, no vault or premium"
+  }
 }

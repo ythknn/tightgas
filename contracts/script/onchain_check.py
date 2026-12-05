@@ -45,12 +45,14 @@ def balance(block: str = "latest") -> int:
     return int(rpc("eth_getBalance", [ME, block]), 16)
 
 
-COVERED_SLOT = sh("cast", "index", "bytes4", MINT, sh("cast", "index", "address", HEAVY, "0"))
+COVERED_SLOT = sh("cast", "call", GUARD, "coveredSlot(address,bytes4)(bytes32)", HEAVY, MINT, "--rpc-url", RPC)
+PREMIUM = int(sh("cast", "call", GUARD, "premiumPerGas()(uint256)", "--rpc-url", RPC).split()[0])
 ACCESS_LIST = [{"address": HEAVY, "storageKeys": []}, {"address": GUARD, "storageKeys": [COVERED_SLOT]}]
 
 
-def tx(to: str, data: str, gas: int | None = None, access_list=None) -> dict:
-    t = {"from": ME, "to": to, "data": data, "maxFeePerGas": hex(300 * 10**9), "maxPriorityFeePerGas": hex(TIP)}
+def tx(to: str, data: str, gas: int | None = None, access_list=None, value: int = 0) -> dict:
+    t = {"from": ME, "to": to, "data": data, "value": hex(value),
+         "maxFeePerGas": hex(300 * 10**9), "maxPriorityFeePerGas": hex(TIP)}
     if gas:
         t["gas"] = hex(gas)
     if access_list:
@@ -58,23 +60,23 @@ def tx(to: str, data: str, gas: int | None = None, access_list=None) -> dict:
     return t
 
 
-def estimate(to: str, data: str, access_list=None) -> int:
-    return int(rpc("eth_estimateGas", [tx(to, data, None, access_list), "latest"]), 16)
+def estimate(to: str, data: str, access_list=None, value: int = 0) -> int:
+    return int(rpc("eth_estimateGas", [tx(to, data, None, access_list, value), "latest"]), 16)
 
 
-def returns_true(to: str, data: str, gas: int) -> bool:
+def returns_true(to: str, data: str, gas: int, value: int = 0) -> bool:
     # No fee fields: with a price set, the node checks gas x price against the sender's balance, and a
     # 30M-gas probe would fail for lack of funds rather than for lack of gas.
     try:
-        out = rpc("eth_call", [{"from": ME, "to": to, "data": data, "gas": hex(gas)}, "latest"])
+        out = rpc("eth_call", [{"from": ME, "to": to, "data": data, "gas": hex(gas), "value": hex(value)}, "latest"])
     except RuntimeError:
         return False
     return out != "0x" and int(out, 16) == 1
 
 
-def send(label: str, to: str, data: str, gas: int, access_list=None) -> dict:
+def send(label: str, to: str, data: str, gas: int, access_list=None, value: int = 0) -> dict:
     args = ["cast", "send", to, data, "--rpc-url", RPC, "--private-key", KEY, "--gas-limit", str(gas),
-            "--priority-gas-price", str(TIP), "--json"]
+            "--priority-gas-price", str(TIP), "--value", str(value), "--json"]
     if access_list:
         args += ["--access-list", json.dumps(access_list)]
     receipt = json.loads(sh(*args))
@@ -84,9 +86,10 @@ def send(label: str, to: str, data: str, gas: int, access_list=None) -> dict:
     price = int(receipt["effectiveGasPrice"], 16)
     row = {"label": label, "tx": receipt["transactionHash"], "status": int(receipt["status"], 16), "gasLimit": gas,
            "gasUsed": used, "price_gwei": price / 1e9, "fee_MON": fee / 1e18,
-           "limit_x_price_MON": gas * price / 1e18, "logs": len(receipt["logs"])}
+           "limit_x_price_MON": gas * price / 1e18, "premium_MON": value / 1e18, "logs": len(receipt["logs"])}
     print(f"{label:<8} limit={gas:>8} gasUsed={used:>8} price={price / 1e9:.1f} gwei  "
-          f"balance change={fee / 1e18:.6f} MON  limit*price={gas * price / 1e18:.6f} MON  status={row['status']}")
+          f"limit*price={gas * price / 1e18:.6f}  premium={value / 1e18:.6f}  "
+          f"total balance change={fee / 1e18:.6f} MON  status={row['status']}")
     return row
 
 
@@ -111,23 +114,26 @@ def main() -> None:
     lo, hi = 1_000, 2 * need
     while lo < hi:
         mid = (lo + hi) // 2
-        if returns_true(GUARD, execute_data(data, mid), 30_000_000):
+        if returns_true(GUARD, execute_data(data, mid), 30_000_000, mid * PREMIUM):
             hi = mid
         else:
             lo = mid + 1
     gdata = execute_data(data, lo)
-    limit = estimate(GUARD, gdata, ACCESS_LIST)
-    rows.append(send("guarded", GUARD, gdata, limit, ACCESS_LIST) | {"innerGas": lo})
+    limit = estimate(GUARD, gdata, ACCESS_LIST, lo * PREMIUM)
+    rows.append(send("guarded", GUARD, gdata, limit, ACCESS_LIST, lo * PREMIUM) | {"innerGas": lo})
 
     data = mint_data(N)
     oog_inner = lo // 2
     gdata = execute_data(data, oog_inner)
-    limit = estimate(GUARD, gdata, ACCESS_LIST)
-    rows.append(send("oog", GUARD, gdata, limit, ACCESS_LIST) | {"innerGas": oog_inner})
+    limit = estimate(GUARD, gdata, ACCESS_LIST, oog_inner * PREMIUM)
+    rows.append(send("oog", GUARD, gdata, limit, ACCESS_LIST, oog_inner * PREMIUM) | {"innerGas": oog_inner})
 
     direct, guarded = rows[0]["fee_MON"], rows[1]["fee_MON"]
-    print(f"guarded vs direct: {guarded:.6f} vs {direct:.6f} MON, {100 * (1 - guarded / direct):.1f}% cheaper")
-    print(f"oog: paid {rows[2]['limit_x_price_MON']:.6f} MON, net after refund {rows[2]['fee_MON']:.6f} MON")
+    print(f"guarded (gas + premium) vs direct: {guarded:.6f} vs {direct:.6f} MON, "
+          f"{100 * (1 - guarded / direct):.1f}% cheaper")
+    oog = rows[2]
+    print(f"oog: paid {oog['limit_x_price_MON'] + oog['premium_MON']:.6f} MON (gas + premium), "
+          f"net after refund {oog['fee_MON']:.6f} MON")
     os.makedirs(os.path.join(ROOT, "out"), exist_ok=True)
     json.dump(rows, open(os.path.join(ROOT, "out", "onchain_check.json"), "w"), indent=2)
 

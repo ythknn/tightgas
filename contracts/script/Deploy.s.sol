@@ -10,12 +10,15 @@ contract Deploy is Script {
     function run() external {
         uint256 payoutGas = vm.envOr("PAYOUT_GAS", uint256(11_000));
         uint256 fixedGas = vm.envOr("FIXED_GAS", uint256(36_000));
-        uint256 seed = vm.envOr("GUARD_SEED_WEI", uint256(0.05 ether));
+        uint256 premiumPerGas = vm.envOr("PREMIUM_PER_GAS", uint256(2 gwei));
+        uint256 seed = vm.envOr("VAULT_SEED_WEI", uint256(0.1 ether));
 
         vm.startBroadcast();
         GasHeavy heavy = new GasHeavy();
-        TightGuard guard = new TightGuard{value: seed}(payoutGas, fixedGas);
+        TightGuard guard = new TightGuard(payoutGas, fixedGas, premiumPerGas);
         guard.setCovered(address(heavy), GasHeavy.mint.selector, true);
+        // The deployer is the first LP.
+        guard.deposit{value: seed}();
         vm.stopBroadcast();
 
         console.log("HEAVY=%s", address(heavy));
