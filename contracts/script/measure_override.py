@@ -11,7 +11,7 @@ For each workload n it reports, all as transaction gas limits found by binary se
     direct     smallest limit for heavy.mint(n) called directly
     inner      smallest innerGas for which guard.execute(...) returns true
     guarded    smallest limit for guard.execute(heavy, mint(n), inner) returning true
-    guarded_al the same with an access list (target account + the guard's `covered` slot)
+    guarded_al the same with an access list (target account + the guard's `coverage` slot)
 """
 import json
 import os
@@ -57,10 +57,11 @@ def guard_view(sig: str, *args: str) -> str:
 
 
 COVERED_SLOT = guard_view("coveredSlot(address,bytes4)", HEAVY, MINT)
-PREMIUM = int(guard_view("premiumPerGas()"), 16)
+PREMIUM = int(os.environ.get("PREMIUM_PER_GAS", str(2 * 10**9)))
+COVERAGE_WORD = "0x" + ((PREMIUM << 8) | 1).to_bytes(32, "big").hex()  # Coverage{on: true, premiumPerGas}
 OVERRIDES = {
     HEAVY: {"code": HEAVY_CODE},
-    GUARD: {"code": GUARD_CODE, "balance": hex(10 * 10**18), "stateDiff": {COVERED_SLOT: "0x" + "00" * 31 + "01"}},
+    GUARD: {"code": GUARD_CODE, "balance": hex(10 * 10**18), "stateDiff": {COVERED_SLOT: COVERAGE_WORD}},
     USER: {"balance": hex(1000 * 10**18)},
 }
 ACCESS_LIST = [{"address": HEAVY, "storageKeys": []}, {"address": GUARD, "storageKeys": [COVERED_SLOT]}]
@@ -106,9 +107,9 @@ def execute_data(inner_data: str, inner_gas: int) -> str:
 
 
 def main() -> None:
-    probe = rpc("eth_call", [{"to": GUARD, "data": sh("cast", "calldata", "covered(address,bytes4)", HEAVY, MINT)},
+    probe = rpc("eth_call", [{"to": GUARD, "data": sh("cast", "calldata", "premiumFor(address,bytes4,uint256)", HEAVY, MINT, "1")},
                              "latest", OVERRIDES])
-    if not returns_true(probe):
+    if "result" not in probe or int(probe["result"], 16) != PREMIUM:
         sys.exit(f"state override not honoured: {probe}")
     payout = int(rpc("eth_call", [{"to": GUARD, "data": sh("cast", "sig", "payoutGas()")}, "latest", OVERRIDES])["result"], 16)
     print(f"Monad testnet, state overrides, payoutGas={payout}, premium={PREMIUM / 1e9:g} gwei per inner gas")

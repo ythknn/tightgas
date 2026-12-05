@@ -46,9 +46,9 @@ contract TightGuardTest is Test {
     }
 
     function _newGuard(uint256 payoutGas, uint256 premiumPerGas) internal returns (TightGuard g) {
-        g = new TightGuard(payoutGas, FIXED_GAS, premiumPerGas);
-        g.setCovered(address(heavy), GasHeavy.mint.selector, true);
-        g.setCovered(address(reverter), Reverter.boom.selector, true);
+        g = new TightGuard(payoutGas, FIXED_GAS);
+        g.setCoverage(address(heavy), GasHeavy.mint.selector, true, uint128(premiumPerGas));
+        g.setCoverage(address(reverter), Reverter.boom.selector, true, uint128(premiumPerGas));
         g.deposit{value: 100 ether}();
     }
 
@@ -126,9 +126,33 @@ contract TightGuardTest is Test {
 
     function test_coveredSlotMatchesStorage() public view {
         bytes32 slot = guard.coveredSlot(address(heavy), GasHeavy.mint.selector);
-        assertEq(uint256(vm.load(address(guard), slot)), 1);
+        uint256 word = uint256(vm.load(address(guard), slot));
+        assertEq(word & 0xff, 1); // on
+        assertEq(word >> 8, PREMIUM); // premiumPerGas, packed after the bool
         bytes32 other = guard.coveredSlot(address(heavy), bytes4(0xdeadbeef));
         assertEq(uint256(vm.load(address(guard), other)), 0);
+    }
+
+    function test_premiumIsPerCall() public {
+        guard.setCoverage(address(reverter), Reverter.boom.selector, true, 30 gwei);
+        assertEq(guard.premiumFor(address(heavy), GasHeavy.mint.selector, 1000), 1000 * PREMIUM);
+        assertEq(guard.premiumFor(address(reverter), Reverter.boom.selector, 1000), 1000 * 30 gwei);
+        uint256 innerGas = 50_000;
+        vm.expectRevert(TightGuard.PremiumTooLow.selector);
+        guard.execute{value: innerGas * PREMIUM}(address(reverter), abi.encodeCall(Reverter.boom, ()), innerGas);
+    }
+
+    function test_coverageCanBeTurnedOff() public {
+        guard.setCoverage(address(heavy), GasHeavy.mint.selector, false, 0);
+        vm.expectRevert(TightGuard.NotCovered.selector);
+        guard.execute{value: 100_000 * PREMIUM}(address(heavy), _mint(1), 100_000);
+    }
+
+    function test_eventsCarryThePremium() public {
+        uint256 innerGas = 300_000;
+        vm.expectEmit(true, true, false, true, address(guard));
+        emit TightGuard.Passed(address(this), address(heavy), innerGas, innerGas * PREMIUM);
+        guard.execute{value: innerGas * PREMIUM}(address(heavy), _mint(1), innerGas);
     }
 
     // ---------------------------------------------------------------- vault
@@ -173,8 +197,8 @@ contract TightGuardTest is Test {
     }
 
     function test_refundIsCappedByVault() public {
-        TightGuard tiny = new TightGuard(PAYOUT_GAS, FIXED_GAS, 0);
-        tiny.setCovered(address(heavy), GasHeavy.mint.selector, true);
+        TightGuard tiny = new TightGuard(PAYOUT_GAS, FIXED_GAS);
+        tiny.setCoverage(address(heavy), GasHeavy.mint.selector, true, 0);
         tiny.deposit{value: 1 gwei}();
         tiny.execute(address(heavy), _mint(20), 30_000);
         assertEq(tiny.totalAssets(), 0);
@@ -182,7 +206,7 @@ contract TightGuardTest is Test {
 
     /// First-depositor attack: deposit 1 wei, donate a lot, hope the next depositor rounds to 0 shares.
     function test_inflationAttackDoesNotPay() public {
-        TightGuard fresh = new TightGuard(PAYOUT_GAS, FIXED_GAS, 0);
+        TightGuard fresh = new TightGuard(PAYOUT_GAS, FIXED_GAS);
         vm.deal(alice, 10 ether + 1);
         vm.deal(bob, 1 ether);
 
@@ -203,7 +227,7 @@ contract TightGuardTest is Test {
     function test_onlyOwnerSetsCoverage() public {
         vm.prank(alice);
         vm.expectRevert(TightGuard.NotOwner.selector);
-        guard.setCovered(address(heavy), bytes4(0x12345678), true);
+        guard.setCoverage(address(heavy), bytes4(0x12345678), true, 1 gwei);
     }
 
     // ---------------------------------------------------------------- measurement (local schedule)

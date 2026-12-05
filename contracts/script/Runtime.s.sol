@@ -12,8 +12,7 @@ contract Runtime is Script {
         uint256 payoutGas = vm.envOr("PAYOUT_GAS", uint256(11_000));
         uint256 fixedGas = vm.envOr("FIXED_GAS", uint256(36_000));
         GasHeavy heavy = new GasHeavy();
-        uint256 premiumPerGas = vm.envOr("PREMIUM_PER_GAS", uint256(2 gwei));
-        TightGuard guard = new TightGuard(payoutGas, fixedGas, premiumPerGas);
+        TightGuard guard = new TightGuard(payoutGas, fixedGas);
         console.log("HEAVY_CODE");
         console.logBytes(address(heavy).code);
         console.log("GUARD_CODE");

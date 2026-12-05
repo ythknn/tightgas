@@ -46,7 +46,7 @@ def balance(block: str = "latest") -> int:
 
 
 COVERED_SLOT = sh("cast", "call", GUARD, "coveredSlot(address,bytes4)(bytes32)", HEAVY, MINT, "--rpc-url", RPC)
-PREMIUM = int(sh("cast", "call", GUARD, "premiumPerGas()(uint256)", "--rpc-url", RPC).split()[0])
+PREMIUM = int(sh("cast", "call", GUARD, "premiumFor(address,bytes4,uint256)(uint256)", HEAVY, MINT, "1", "--rpc-url", RPC).split()[0])
 ACCESS_LIST = [{"address": HEAVY, "storageKeys": []}, {"address": GUARD, "storageKeys": [COVERED_SLOT]}]
 
 

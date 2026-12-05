@@ -15,8 +15,8 @@ contract Deploy is Script {
 
         vm.startBroadcast();
         GasHeavy heavy = new GasHeavy();
-        TightGuard guard = new TightGuard(payoutGas, fixedGas, premiumPerGas);
-        guard.setCovered(address(heavy), GasHeavy.mint.selector, true);
+        TightGuard guard = new TightGuard(payoutGas, fixedGas);
+        guard.setCoverage(address(heavy), GasHeavy.mint.selector, true, uint128(premiumPerGas));
         // The deployer is the first LP.
         guard.deposit{value: seed}();
         vm.stopBroadcast();
